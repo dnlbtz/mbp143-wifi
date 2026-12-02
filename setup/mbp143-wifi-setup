@@ -228,6 +228,23 @@ def srom_vars(raw, table):
 
 def board_file(chip):
     out = ['# Written by mbp143-wifi-setup from its template and this machine\'s Wi-Fi chip.']
+    if 'macaddr' in chip:
+        mac = chip['macaddr']
+        out += [
+            '#',
+            f'# The chip\'s own MAC address, the one macOS uses: {mac}',
+            '# This file sets Broadcom\'s default instead, and NetworkManager gives the',
+            '# Wi-Fi a stable address per network over that',
+            '# (/etc/NetworkManager/conf.d/mbp143-wifi.conf). To use the chip\'s own',
+            '# address, write these three lines to',
+            '# /etc/NetworkManager/conf.d/wifiChipMac.conf and reconnect; package updates',
+            '# leave that file alone, while they write this one again:',
+            '#',
+            '#   [connection-wifiChipMac]',
+            '#   match-device=driver:brcmfmac',
+            f'#   wifi.cloned-mac-address={mac}',
+            '#',
+        ]
     for line in open(f'{SHARE}/template.txt'):
         line = line.rstrip('\n')
         if line.endswith('=@srom'):

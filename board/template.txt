@@ -6,25 +6,39 @@
 # calibration of each chip. Every other line is written as it stands:
 #
 # - macaddr: Broadcom's default; NetworkManager gives each machine its own
-#   address instead (macbookWifiStableMac.conf).
+#   address instead (mbp143-wifi.conf).
 # - ccode, regrev: the firmware's table for Germany, revision 2, which allows
 #   80 MHz channels on 5 GHz. Elsewhere brcmfmac switches to the local table.
 # - boardflags3: the firmware does not start with the chip's own value.
 # - pa2ga0, pa2ga1, maxp2ga0, maxp2ga1: the 2.4 GHz calibration of chains 0
 #   and 1 from the MacBookPro13,3's board file. With the chip's own values
 #   this firmware does not connect on 2.4 GHz.
+# - pa2ga2, maxp2ga2: chain 1's values from the same file, for chain 2. With
+#   the chip's own values chain 2 does not transmit on 2.4 GHz; with these it
+#   does, and 2.4 GHz gets about a third more upload and a tenth more download.
 # - aga0, aga1, agbg0, agbg1: antenna gains from the same file; the chip's
 #   own lower the 2.4 GHz transmit power by 3.5 dB.
 # - rssicorrnorm_c0, rssicorrnorm_c1: the chip's own make the reported
 #   signal 8 to 12 dB wrong with this firmware.
-# - vendid, devid, muxenab, otpimagesize, nocrc, AvVmid_c*, rssicorrnorm5g_c*
-#   and the btc* lines (Bluetooth coexistence) are not stored on the chip;
+# - btc_mode, btc_params82: how Wi-Fi shares the 2.4 GHz air with Bluetooth.
+#   Mode 1 makes the two take turns whenever Bluetooth asks, and word 82 is
+#   0 as on macOS. With the MacBookPro13,3's values (no mode, so the
+#   firmware's 5, and word 82 0x60) Bluetooth audio drops out while Wi-Fi is
+#   busy on 2.4 GHz; with these it plays cleanly. Wi-Fi loses nothing while
+#   no audio plays, and about 15 % on 2.4 GHz while it does.
+# - devid, muxenab, AvVmid_c*, rssicorrnorm5g_c*: not stored on the chip;
 #   they come from the MacBookPro13,3's board file.
+#
+# The file has only variables this firmware reads. The chip stores more, and
+# the MacBookPro13,3's file has more, but the firmware never looks them up or
+# never uses them: PAPD (extpagain*, epsdelta*, papdcap*, fastpapdgainctrl) is
+# not built into it, and btcdyn*, the measpower* and tempsense* values,
+# tssipos*, subvid, boardnum, pcieingress_war, vendid, otpimagesize and nocrc
+# belong to other chips or other drivers.
 
 boardrev=@srom
 sromrev=@srom
 boardtype=@srom
-vendid=0x14e4
 devid=0x43ba
 macaddr=00:90:4c:0d:f4:3e
 ccode=DE
@@ -32,22 +46,10 @@ regrev=2
 boardflags=@srom
 boardflags2=@srom
 boardflags3=0x4200000d
-btcdyn_flags=0x7
-btcdyn_profile_type=0x2
-btcdyn_dflt_dsns_level=0
-btcdyn_low_dsns_level=0
-btcdyn_mid_dsns_level=21
-btcdyn_high_dsns_level=22
-btcdyn_default_btc_mode=4
-btcdyn_msw_rows=1
-btcdyn_dsns_rows=1
-btcdyn_msw_row0=1,-16,-95,-100
-btcdyn_dsns_row0=4,-16,-63,-95
 xtalfreq=@srom
-otpimagesize=484
-nocrc=1
 muxenab=0x1
-btc_params82=0x60
+btc_mode=1
+btc_params82=0
 antswitch=@srom
 rxchain=@srom
 txchain=@srom
@@ -127,9 +129,9 @@ rxgains5gmtrelnabypa2=@srom
 rxgains5ghelnagaina2=@srom
 rxgains5ghtrisoa2=@srom
 rxgains5ghtrelnabypa2=@srom
-maxp2ga2=@srom
+maxp2ga2=74
 maxp5gb4a2=@srom
-pa2ga2=@srom
+pa2ga2=-170,6349,-742
 pa2g40a2=@srom
 rxgains2gelnagaina2=@srom
 rxgains2gtrisoa2=@srom
@@ -172,19 +174,8 @@ sb40and80hr5gx1po=@srom
 sb20in80and160hr5gx2po=@srom
 sb20in80and160lr5gx2po=@srom
 sb40and80hr5gx2po=@srom
-tssiposslope2g=@srom
 epagain2g=@srom
-papdcap2g=@srom
-tssiposslope5g=@srom
 epagain5g=@srom
-papdcap5g=@srom
-gainctrlsph=@srom
-measpower=@srom
-tempsense_slope=@srom
-tempcorrx=@srom
-tempsense_option=@srom
-measpower1=@srom
-measpower2=@srom
 pdoffsetcck=@srom
 pdoffset20in40m5gb0=@srom
 pdoffset20in40m5gb1=@srom
@@ -206,9 +197,6 @@ rpcal5gb0=@srom
 rpcal5gb1=@srom
 rpcal5gb2=@srom
 rpcal5gb3=@srom
-subvid=@srom
 boardflags4=@srom
-boardnum=@srom
-pcieingress_war=@srom
 sar2g=@srom
 sar5g=@srom

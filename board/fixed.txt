@@ -3,8 +3,9 @@
 # From github gist cristianmiranda/6f269797b62076c3414c3baa848dda67 (written for
 # MacBookPro13,3), originally kernel bugzilla 193121 comment 62. Without a board
 # file the chip runs uncalibrated: 2.4 GHz only, weak signal.
+# Lines of that file this firmware never reads or never uses are left out.
 # The macaddr below is Broadcom's default, the same on every 14,3, so
-# NetworkManager uses a stable per-machine MAC (macbookWifiStableMac.conf).
+# NetworkManager uses a stable per-machine MAC (mbp143-wifi.conf).
 # ccode=DE regrev=2: the firmware's own table for Germany, revision 2, which
 # allows 80 MHz on 5 GHz; revision 0, which brcmfmac sets from the system's
 # country, allows 40 MHz at most. On a system set to another country brcmfmac
@@ -13,14 +14,12 @@ boardrev=0x1101
 
 sromrev=11
 boardtype=0x073e
-vendid=0x14e4
 devid=0x43ba
 
 macaddr=00:90:4c:0d:f4:3e
 
 ccode=DE
 regrev=2
-
 
 # Board flags:
 # X BFL_BTCOEXIST          = 0x00000001   This board implements Bluetooth coexistence
@@ -43,36 +42,9 @@ boardflags2=0xC0000000
 # X BFL3_FEMTBL_FROM_NVRAM = 0x00000100   acphy, femctrl table is read from nvram
 boardflags3=0x40000108
 
-#btc_mode=0
-
-#### added rx de-sense
-
-btcdyn_flags=0x7
-# Media profile
-btcdyn_profile_type=0x2  
-btcdyn_dflt_dsns_level=0
-btcdyn_low_dsns_level=0
-btcdyn_mid_dsns_level=21
-btcdyn_high_dsns_level=22
-btcdyn_default_btc_mode=4
-# --- number of rows in the array vars below ---
-btcdyn_msw_rows=1
-btcdyn_dsns_rows=1
-# --- mode switch data rows (max is 4) ---
-btcdyn_msw_row0=1,-16,-95,-100
-# --- desense switching data rows (max is 4) ---
-btcdyn_dsns_row0=4,-16,-63,-95
-
-#### end of rx de-sense
-
-
 xtalfreq=40000
-otpimagesize=484
-nocrc=1
 muxenab=0x1
 btc_params82=0x60
-
-
 
 ########################################################
 # RF Control Definitions
@@ -101,18 +73,8 @@ swctrlmapext_2g=0x00000000,0x00000000,0x00000000,0x000000,0x003
 swctrlmapext_5g=0x00000000,0x00000000,0x00000000,0x000000,0x003
 ########################################################
 
-# Bypass offsetting PAPD_EPS_TABLE_PER_TX_INDEX feature
-epsdelta2g0=0,-1,0,0,0,0,0,0
-epsdelta2g1=0,-1,0,0,0,0,0,0
-
 ########################################################
 # Rx gain and RSSI parameters
-#
-# Default so do not set:
-# rxgaincal_rssical=0
-# rssi_cal_rev=0
-# rxgains[25]gtrisoa[01]
-# rxgains[25]g[mh]trelnabypa[01]=0
 
 # BW20,BW40
 rssicorrnorm_c0=4,4
@@ -126,7 +88,6 @@ rssicorrnorm5g_c1=1,2,3,1,2,3,1,2,3,1,2,3
 
 ########################################################
 
-
 ########################################################
 # 20 MHz in 40 MHz Power Offsets and Duplicate Modes
 # 2G and 5G bands
@@ -138,17 +99,10 @@ dot11agduphrpo=0x0
 dot11agduplrpo=0x0
 ########################################################
 
-
-########################################################
-# PAPD parameters
-fastpapdgainctrl=0
-
 ########################################################
 # 2G TSSI / PA Parameters
 
 tworangetssi2g=1
-tssipos2g=1
-extpagain2g=2
 pdgain2g=2
 
 # 2G Max Power
@@ -157,14 +111,8 @@ maxp2ga1=74
 
 # 2G PA Parameters
 # Order is A1,B0,B1
-#pa2ga0=-125,6514,-739  used for p113 and p115
-#pa2ga1=-141,6391,-738  used for p113 and p115
-#pa2ga0=-169,6473,-759
-#pa2ga1=-174,6462,-759
 pa2ga0=-162,6368,-735
 pa2ga1=-170,6349,-742
-
-
 
 # 2G Power Offsets
 cckbw202gpo=0x0000
@@ -176,10 +124,6 @@ ofdmlrbw202gpo=0x0022
 
 ########################################################
 
-#AvVmid_c0=2,140,2,145,2,145,2,145,2,145
-#AvVmid_c1=2,140,2,145,2,145,2,145,2,145
-#AvVmid_c2=0,0,0,0,0,0,0,0,0,0
-
 # AvVmid 2GHz and 5GHz LabNotebook 43569A2_012 data from pcieir
 AvVmid_c0=2,140,2,125,2,125,2,135,2,135
 AvVmid_c1=2,140,3,100,3,100,3,100,3,100
@@ -189,8 +133,6 @@ AvVmid_c2=0,0,0,0,0,0,0,0,0,0
 # 5G TSSI / PA Parameters
 
 tworangetssi5g=0
-tssipos5g=1
-extpagain5g=2
 subband5gver=0x4
 pdgain5g=2
 
@@ -198,19 +140,9 @@ pdgain5g=2
 maxp5ga0=74,74,74,74
 maxp5ga1=74,74,74,74
 
-# 5G PA Parameters initial
-#pa5ga0=152,5462,658,150,5547,663,150,5950,697,170,5782,688
-#pa5ga1=177,5661,685,178,5712,691,166,6161,725,195,5811,706
-
-# 5G PA Parameters *** from LabNotebook 43569A0_099 TSSI opt for 8::18:
-#pa5ga0=-181,5835,-709,-183,5842,-712,-186,5832,-710,-187,5744,-703
-#pa5ga1=-198,5767,-710,-190,5915,-721,-185,6067,-732,-186,6024,-731
-
 # Updated with LabNotebook 43569A2_012
 pa5ga0=-194,5833,-713,-186,6042,-730,-181,5927,-714,-197,5562,-687
 pa5ga1=-186,6139,-737,-196,5988,-726,-203,5852,-713,-204,5836,-713
-
-
 
 # 5G Power Offsets
 mcsbw205glpo=0x88766663
@@ -225,14 +157,12 @@ mcsbw805ghpo=0xdd666665
 mcslr5glpo=0x0000
 mcslr5gmpo=0x0000
 mcslr5ghpo=0x0000
-sb20in40hrpo=0x0
 sb20in80and160hr5glpo=0x0
 sb40and80hr5glpo=0x0
 sb20in80and160hr5gmpo=0x0
 sb40and80hr5gmpo=0x0
 sb20in80and160hr5ghpo=0x0
 sb40and80hr5ghpo=0x0
-sb20in40lrpo=0x0
 sb20in80and160lr5glpo=0x0
 sb40and80lr5glpo=0x0
 sb20in80and160lr5gmpo=0x0
@@ -247,7 +177,6 @@ pdoffset80ma1=0x0000
 
 ########################################################
 
-
 ########################################################
 # Temperature Values
 
@@ -260,4 +189,3 @@ temps_period=15
 temps_hysteresis=15
 
 ########################################################
-

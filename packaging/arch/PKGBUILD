@@ -1,7 +1,7 @@
 # Maintainer: Daniel Betz <dnlbtz@gmail.com>
 
 pkgname=mbp143-wifi
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc='Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3): BCM43602 board file from the chip, firmware with Apple'"'"'s front-end table'
 arch=('any')
@@ -11,7 +11,7 @@ license=('MIT' 'LicenseRef-Broadcom-bcm43xx')
 # cannot be read.
 depends=('python' 'kmod' 'networkmanager' 'iw' 'linux-firmware-broadcom')
 makedepends=('git')
-backup=('etc/NetworkManager/conf.d/macbookWifiStableMac.conf'
+backup=('etc/NetworkManager/conf.d/mbp143-wifi.conf'
         'etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz')
 install=mbp143-wifi.install
 source=("git+$url.git")
@@ -35,7 +35,7 @@ package() {
   install -Dm755 setup/mbp143-wifi-setup "$pkgdir/usr/bin/mbp143-wifi-setup"
   install -Dm644 board/fixed.txt \
     "$pkgdir/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt"
-  install -Dm644 conf/macbookWifiStableMac.conf "$pkgdir/etc/NetworkManager/conf.d/macbookWifiStableMac.conf"
+  install -Dm644 conf/mbp143-wifi.conf "$pkgdir/etc/NetworkManager/conf.d/mbp143-wifi.conf"
   install -Dm755 conf/91-wifi-prefer-5ghz "$pkgdir/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

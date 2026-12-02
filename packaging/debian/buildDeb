@@ -4,7 +4,7 @@
 set -eu
 src=$(realpath "$(dirname "$0")/../..")
 out=$(realpath "${1:-.}")
-ver=1.1.0
+ver=1.2.0
 pkg=mbp143-wifi
 
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
@@ -17,7 +17,7 @@ install -Dm644 "$src/board/sromTable.json" "$share/sromTable.json"
 install -Dm755 "$src/setup/mbp143-wifi-setup" "$root/usr/sbin/mbp143-wifi-setup"
 install -Dm644 "$src/board/fixed.txt" \
   "$root/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt"
-install -Dm644 "$src/conf/macbookWifiStableMac.conf" "$root/etc/NetworkManager/conf.d/macbookWifiStableMac.conf"
+install -Dm644 "$src/conf/mbp143-wifi.conf" "$root/etc/NetworkManager/conf.d/mbp143-wifi.conf"
 install -Dm755 "$src/conf/91-wifi-prefer-5ghz" "$root/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
 doc=$root/usr/share/doc/$pkg
 install -Dm644 "$src/README.md" "$doc/README.md"
@@ -27,7 +27,7 @@ install -Dm644 "$src/README.md" "$doc/README.md"
 install -m644 "$root/copyright" "$doc/copyright"; rm "$root/copyright"
 
 mkdir -p "$root/DEBIAN"
-printf '%s\n' /etc/NetworkManager/conf.d/macbookWifiStableMac.conf \
+printf '%s\n' /etc/NetworkManager/conf.d/mbp143-wifi.conf \
   /etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz > "$root/DEBIAN/conffiles"
 cat > "$root/DEBIAN/control" <<CTRL
 Package: $pkg
@@ -48,10 +48,24 @@ Description: Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3)
  address and a NetworkManager dispatcher that moves to 5 GHz when the same
  network is there.
 CTRL
-cat > "$root/DEBIAN/postinst" <<'POST'
+# The NetworkManager file was macbookWifiStableMac.conf before 1.2.0. dpkg keeps
+# a conffile that a new version no longer ships unless told to remove it.
+rmOld='dpkg-maintscript-helper rm_conffile /etc/NetworkManager/conf.d/macbookWifiStableMac.conf 1.2.0~ -- "$@"'
+cat > "$root/DEBIAN/preinst" <<PRE
 #!/bin/sh
 set -e
-[ "$1" = configure ] || exit 0
+$rmOld
+PRE
+cat > "$root/DEBIAN/postrm" <<POSTRM
+#!/bin/sh
+set -e
+$rmOld
+POSTRM
+cat > "$root/DEBIAN/postinst" <<POST
+#!/bin/sh
+set -e
+$rmOld
+[ "\$1" = configure ] || exit 0
 /usr/sbin/mbp143-wifi-setup install || true
 POST
 cat > "$root/DEBIAN/prerm" <<'PRERM'
@@ -60,7 +74,7 @@ set -e
 [ "$1" = remove ] || exit 0
 /usr/sbin/mbp143-wifi-setup remove || true
 PRERM
-chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/prerm"
+chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postinst" "$root/DEBIAN/prerm" "$root/DEBIAN/postrm"
 
 deb=$out/${pkg}_${ver}_all.deb
 dpkg-deb --root-owner-group -Zxz --build "$root" "$deb" >/dev/null
