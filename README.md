@@ -52,7 +52,7 @@ dBm: closer to 0 is stronger, 10 dB is ten times the power.
 
 ## Supported hardware
 
-The MacBookPro14,3 only (15", 2017, Touch Bar):
+The MacBookPro14,3 (15", 2017, Touch Bar), and the MacBookPro13,2 (below):
 
     $ cat /sys/class/dmi/id/product_name
     MacBookPro14,3
@@ -60,6 +60,23 @@ The MacBookPro14,3 only (15", 2017, Touch Bar):
 The front-end table and the board file template are for this board. The
 package checks for the model and for the BCM43602 (PCI `14e4:43ba`) and
 changes nothing on any other machine.
+
+The MacBookPro13,2 (13", 2016, four Thunderbolt 3 ports, Touch Bar) has
+the same chip and takes the same template and front-end table with its
+own SROM values; the setup accepts it too and writes
+`brcmfmac43602-pcie.Apple Inc.-MacBookPro13,2.txt`. One 13,2 (Fedora 43,
+kernel 7.3.6), same spot and 2.4 GHz access point, one measurement each
+(link signal, tx rate, ping loss to the gateway):
+
+| | signal | tx rate | loss |
+|---|---|---|---|
+| Fedora's files as shipped | -87 dBm | 12 Mbit/s | 0 % |
+| own board file + linux-firmware's firmware | no connection | | |
+| own board file + this firmware | -54 dBm | 130 Mbit/s | 0 % |
+
+The board file and firmware compared byte for byte with what this setup
+writes on that machine; the packages themselves were not installed
+there.
 
 Tested with: the Arch package on a MacBookPro14,3 under CachyOS (kernel
 7.3); the Ubuntu package's install, upgrade and removal on Ubuntu 26.04,

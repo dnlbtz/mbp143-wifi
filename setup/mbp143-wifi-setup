@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """mbp143-wifi-setup install|remove|show: the Wi-Fi firmware and board file for
-the BCM43602 in the MacBookPro14,3, made on the machine itself.
+the BCM43602 in the MacBookPro14,3 (and 13,2), made on the machine itself.
 
 install (root; the package runs it after installing):
-  1. checks for a MacBookPro14,3 (DMI) with a BCM43602 (PCI 14e4:43ba);
+  1. checks for a MacBookPro14,3 or 13,2 (DMI) with a BCM43602 (PCI 14e4:43ba);
   2. unloads brcmfmac and reads the chip's SROM over PCIe: board type, flags
      and the factory calibration of this chip;
   3. writes the board file from board/template.txt, each "name=@srom" line
@@ -29,7 +29,14 @@ import ctypes, glob, hashlib, json, mmap, os, struct, subprocess, sys, tempfile,
 SHARE = os.environ.get('MBP143_WIFI_SHARE', '/usr/share/mbp143-wifi')
 UPDATES = '/usr/lib/firmware/updates/brcm'
 FW_NAME = 'brcmfmac43602-pcie.bin'
-BOARD_NAME = 'brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt'
+# Models with this BCM43602 front end. The 14,3 is the reference; the 13,2
+# (13", 2016, four Thunderbolt 3 ports) takes the same template and
+# front-end table with its own SROM values.
+MODELS = ('MacBookPro14,3', 'MacBookPro13,2')
+
+
+def board_name(model):
+    return f'brcmfmac43602-pcie.Apple Inc.-{model}.txt'
 STATE = '/var/lib/mbp143-wifi'
 STOCK_SHA = 'bf4cfc23ee952a3d82ef33a0f5f87853201c98f1bed034876a910f354f37862d'
 PATCHED_SHA = 'b34c409d5cec3c9c3b233db044dc852f796ea7b9371199568a5db17695ecd40b'
@@ -51,15 +58,15 @@ def find_chip():
         model = open('/sys/class/dmi/id/product_name').read().strip()
     except OSError:
         model = ''
-    if model != 'MacBookPro14,3':
-        raise Skip(f'this is not a MacBookPro14,3 ({model or "no DMI product name"})')
+    if model not in MODELS:
+        raise Skip(f'this is not a supported model ({model or "no DMI product name"})')
     for dev in glob.glob('/sys/bus/pci/devices/*'):
         try:
             ids = [open(f'{dev}/{f}').read().strip() for f in ('vendor', 'device')]
         except OSError:
             continue
         if ids == ['0x14e4', '0x43ba']:
-            return dev
+            return dev, model
     raise Skip('no BCM43602 (PCI 14e4:43ba) found')
 
 
@@ -285,13 +292,13 @@ def write(path, data, mode=0o644):
 
 
 def remove_files():
-    for p in (f'{UPDATES}/{FW_NAME}', f'{UPDATES}/{BOARD_NAME}'):
+    for p in (f'{UPDATES}/{FW_NAME}', *(f'{UPDATES}/{board_name(m)}' for m in MODELS)):
         if os.path.exists(p):
             os.remove(p)
 
 
 def install():
-    dev = find_chip()
+    dev, model = find_chip()
     say('reading the Wi-Fi chip; the connection drops for about 20 seconds')
     try:
         unload()
@@ -302,7 +309,7 @@ def install():
         os.makedirs(STATE, exist_ok=True)
         write(f'{STATE}/srom.bin', raw)
         write(f'{STATE}/sromVars.txt', ''.join(f'{k}={v}\n' for k, v in chip.items()).encode())
-        write(f'{UPDATES}/{BOARD_NAME}', board)
+        write(f'{UPDATES}/{board_name(model)}', board)
         write(f'{UPDATES}/{FW_NAME}', fw)
         say(f'wrote the board file and the firmware to {UPDATES}')
     except Skip:
