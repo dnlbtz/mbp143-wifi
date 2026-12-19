@@ -3,7 +3,7 @@
 pkgname=mbp143-wifi
 pkgver=1.3.0
 pkgrel=1
-pkgdesc='Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3): BCM43602 board file from the chip, firmware with Apple'"'"'s front-end table, the chip kept over S3 and s2idle (DKMS)'
+pkgdesc='Wi-Fi for the MacBookPro14,3 and 13,2: BCM43602 board file from the chip, firmware with Apple'"'"'s front-end table, the chip kept over S3 and s2idle (DKMS)'
 arch=('any')
 url='https://github.com/dnlbtz/mbp143-wifi'
 license=('MIT' 'GPL-2.0-only' 'LicenseRef-Broadcom-bcm43xx')
@@ -34,8 +34,10 @@ package() {
   install -Dm644 board/sromTable.json "$share/sromTable.json"
   install -Dm644 board/countries.txt "$share/countries.txt"
   install -Dm755 setup/mbp143-wifi-setup "$pkgdir/usr/bin/mbp143-wifi-setup"
-  install -Dm644 board/fixed.txt \
-    "$pkgdir/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt"
+  for model in MacBookPro14,3 MacBookPro13,2; do
+    install -Dm644 board/fixed.txt \
+      "$pkgdir/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-$model.txt"
+  done
   install -Dm644 conf/setup.conf "$pkgdir/etc/mbp143-wifi/setup.conf"
   install -Dm755 conf/91-wifi-prefer-5ghz "$pkgdir/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
   # apple_wifi_power, built by DKMS (its pacman hooks) as mbp143-wifi/<pkgver>

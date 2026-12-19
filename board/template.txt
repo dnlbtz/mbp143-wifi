@@ -1,4 +1,4 @@
-# Board file template for the BCM43602 in the MacBookPro14,3.
+# Board file template for the BCM43602 in the MacBookPro14,3 and 13,2.
 #
 # mbp143-wifi-setup writes the board file from this at install. A line
 # "name=@srom" gets that variable's value from the machine's own Wi-Fi chip:

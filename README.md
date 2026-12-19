@@ -1,18 +1,19 @@
 # mbp143-wifi
 
-Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3) on Linux, with
-packages for Arch/CachyOS and for Ubuntu.
+Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3) and the 13"
+MacBook Pro of 2016 with four Thunderbolt 3 ports (MacBookPro13,2) on
+Linux, with packages for Arch/CachyOS and for Ubuntu.
 
 The machine's Wi-Fi chip, a Broadcom BCM43602, runs on Linux with the
 kernel driver brcmfmac and linux-firmware's firmware for the chip. That
 firmware needs a board file: the settings and calibration for the chip
-on this particular board. Linux has none for the 14,3, and
+on this particular board. Linux has none for either model, and
 linux-firmware's firmware lacks the table that drives this board's front
 end (the switches and amplifiers between the chip and its antennas). The
 result is a weak link, or none at all on 2.4 GHz, and often no 5 GHz
-networks in the list. The board file brcmfmac looks for on this machine,
+networks in the list. The board file brcmfmac looks for on a 14,3,
 `brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt`, is in no
-distribution.
+distribution, nor is the 13,2's.
 
 And after suspend to idle (s2idle) or suspend to RAM (S3) the chip can
 stay unreachable until the next restart. macOS's driver tells the
@@ -74,21 +75,27 @@ dBm: closer to 0 is stronger, 10 dB is ten times the power.
 
 ## Supported hardware
 
-The MacBookPro14,3 (15", 2017, Touch Bar), and the MacBookPro13,2 (below):
+The MacBookPro14,3 (15", 2017, Touch Bar) and the MacBookPro13,2 (13",
+2016, four Thunderbolt 3 ports, Touch Bar):
 
     $ cat /sys/class/dmi/id/product_name
     MacBookPro14,3
 
-The front-end table and the board file template are for this board. The
-package checks for the model and for the BCM43602 (PCI `14e4:43ba`) and
-changes nothing on any other machine.
+The front-end table and the board file template are for the 14,3's
+board. The 13,2's Wi-Fi board is the same: its chip's SROM gives the
+same board type and revision, flags, front end and power limits. The
+package checks for the model and for the BCM43602 (PCI `14e4:43ba`)
+and changes nothing on any other machine.
 
-The MacBookPro13,2 (13", 2016, four Thunderbolt 3 ports, Touch Bar) has
-the same chip and takes the same template and front-end table with its
-own SROM values; the setup accepts it too and writes
-`brcmfmac43602-pcie.Apple Inc.-MacBookPro13,2.txt`. One 13,2 (Fedora 43,
-kernel 7.3.6), same spot and 2.4 GHz access point, one measurement each
-(link signal, tx rate, ping loss to the gateway):
+On a 13,2 the setup writes
+`brcmfmac43602-pcie.Apple Inc.-MacBookPro13,2.txt`. Two parts stay
+with the 14,3, where they were made and tested: `apple_wifi_power`,
+which calls a firmware method not yet checked on a 13,2, and
+`txpower=macos`, which on a 13,2 gives `legal`.
+
+One 13,2 (Fedora 43, kernel 7.3.6) with the board file and firmware of
+version 1.2.0, the same spot and 2.4 GHz access point, one measurement
+each (link signal, tx rate, ping loss to the gateway):
 
 | | signal | tx rate | loss |
 |---|---|---|---|
@@ -163,7 +170,7 @@ The limit is in `/etc/mbp143-wifi/setup.conf`:
 | value | 2.4 GHz | 5 GHz |
 |---|---|---|
 | `legal` | 20 dBm | 20 dBm |
-| `macos`, what macOS sends with on this machine | 18.8 dBm | 19.5 dBm |
+| `macos`, what macOS sends with on the 14,3 | 18.8 dBm | 19.5 dBm |
 | a number from 15 to 20 | that many dBm | that many dBm |
 
 The power is that of all three antennas together, with their gain
@@ -216,8 +223,9 @@ another country, write the board file again:
 
 The board file gives the Wi-Fi interface a MAC address of the machine's
 own, and every network manager uses it, on every network. Without it
-every MacBookPro14,3 would have the same one, Broadcom's default
-`00:90:4c:0d:f4:3e`, and two of them on one network would collide.
+every MacBookPro14,3 and 13,2 would have the same one, Broadcom's
+default `00:90:4c:0d:f4:3e`, and two of them on one network would
+collide.
 
 The setup makes the address at the first install from the chip's own:
 the first six bytes of SHA-256 of "wifi" and the chip's address, marked
@@ -251,7 +259,8 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
 
 - `/usr/lib/firmware/updates/brcm/` gets two files written at install:
   the firmware `brcmfmac43602-pcie.bin` and the board file
-  `brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt`. The kernel looks
+  `brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt` (`MacBookPro13,2`
+  on a 13,2). The kernel looks
   in `updates/` before linux-firmware's own files, so these two win
   while they are there. Updates of linux-firmware do not touch them.
 - `/var/lib/mbp143-wifi/` keeps what was read from the chip: `srom.bin`,
@@ -260,9 +269,10 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
   and `macaddr`, the Wi-Fi interface's MAC address the board file names,
   which stays when the package is removed.
 - `/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple
-  Inc.-MacBookPro14,3.txt` is the fallback board file, the
-  MacBookPro13,3's, for when the chip could not be read. It is used with
-  linux-firmware's own firmware.
+  Inc.-MacBookPro14,3.txt` and the same file under the 13,2's name are
+  the fallback board file, the MacBookPro13,3's, for when the chip could
+  not be read. It is used with linux-firmware's own firmware; on a 13,2
+  it is not tested yet.
 - `/etc/mbp143-wifi/setup.conf` holds the transmit power and the
   country.
 - When the Wi-Fi interface connects on 2.4 GHz and the same network is
@@ -314,9 +324,9 @@ for the variables the board file needs.
 
 The line before it says why. Common causes: the Wi-Fi driver could not
 be unloaded (something holds it), or the machine is not a
-MacBookPro14,3. On the fallback the Wi-Fi interface has Broadcom's
-default MAC address, the same on every 14,3. Run the setup again by hand
-when the cause is gone:
+MacBookPro14,3 or 13,2. On the fallback the Wi-Fi interface has
+Broadcom's default MAC address, the same on every 14,3 and 13,2. Run the
+setup again by hand when the cause is gone:
 
     sudo mbp143-wifi-setup install
 

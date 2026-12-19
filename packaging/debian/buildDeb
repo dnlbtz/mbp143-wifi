@@ -16,8 +16,10 @@ install -Dm644 "$src/board/template.txt" "$share/template.txt"
 install -Dm644 "$src/board/sromTable.json" "$share/sromTable.json"
 install -Dm644 "$src/board/countries.txt" "$share/countries.txt"
 install -Dm755 "$src/setup/mbp143-wifi-setup" "$root/usr/sbin/mbp143-wifi-setup"
-install -Dm644 "$src/board/fixed.txt" \
-  "$root/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt"
+for model in MacBookPro14,3 MacBookPro13,2; do
+  install -Dm644 "$src/board/fixed.txt" \
+    "$root/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-$model.txt"
+done
 install -Dm644 "$src/conf/setup.conf" "$root/etc/mbp143-wifi/setup.conf"
 install -Dm755 "$src/conf/91-wifi-prefer-5ghz" "$root/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
 # apple_wifi_power, built by DKMS for every installed kernel as mbp143-wifi/<ver>
@@ -47,7 +49,7 @@ Provides: macbookpro14-3-wifi
 Section: kernel
 Priority: optional
 Homepage: https://github.com/dnlbtz/mbp143-wifi
-Description: Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3)
+Description: Wi-Fi for the MacBookPro14,3 and the MacBookPro13,2
  Builds the BCM43602's board file at install from the machine's own Wi-Fi
  chip (its factory calibration), with the local country and a MAC address
  of the machine's own, and the firmware from linux-firmware's with Apple's

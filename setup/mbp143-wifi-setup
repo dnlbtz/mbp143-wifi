@@ -43,10 +43,6 @@ FW_NAME = 'brcmfmac43602-pcie.bin'
 # (13", 2016, four Thunderbolt 3 ports) takes the same template and
 # front-end table with its own SROM values.
 MODELS = ('MacBookPro14,3', 'MacBookPro13,2')
-
-
-def board_name(model):
-    return f'brcmfmac43602-pcie.Apple Inc.-{model}.txt'
 STATE = '/var/lib/mbp143-wifi'
 MAC_FILE = f'{STATE}/macaddr'
 CONF = os.environ.get('MBP143_WIFI_CONF', '/etc/mbp143-wifi/setup.conf')
@@ -65,13 +61,21 @@ def say(msg):
 
 # --- the machine --------------------------------------------------------------
 
-def find_chip():
+def product():
     try:
-        model = open('/sys/class/dmi/id/product_name').read().strip()
+        return open('/sys/class/dmi/id/product_name').read().strip()
     except OSError:
-        model = ''
+        return ''
+
+
+def board_name(model):
+    return f'brcmfmac43602-pcie.Apple Inc.-{model}.txt'
+
+
+def find_chip():
+    model = product()
     if model not in MODELS:
-        raise Skip(f'this is not a supported model ({model or "no DMI product name"})')
+        raise Skip(f'this is not a MacBookPro14,3 or 13,2 ({model or "no DMI product name"})')
     for dev in glob.glob('/sys/bus/pci/devices/*'):
         try:
             ids = [open(f'{dev}/{f}').read().strip() for f in ('vendor', 'device')]
@@ -344,18 +348,27 @@ def conf(name):
 
 
 @functools.lru_cache
-def tx_power(macos):
-    """The limit from the configuration in dBm EIRP; macos is macOS's power on
-    the band asked for."""
+def configured():
+    """txpower from the configuration: 'legal', 'macos' or dBm EIRP."""
     value = conf('txpower') or 'legal'
+    if value == 'macos' and product() != 'MacBookPro14,3':
+        say(f'{CONF}: txpower=macos is measured on the MacBookPro14,3 only; using legal')
+        return 'legal'
+    if value in ('legal', 'macos'):
+        return value
     try:
-        p = {'legal': LEGAL, 'macos': macos}.get(value) or float(value)
-        if not 15 <= p <= LEGAL:
-            raise ValueError
+        if 15 <= float(value) <= LEGAL:
+            return float(value)
     except ValueError:
-        say(f'{CONF}: txpower={value} is not legal, macos or a number from 15 to 20; using legal')
-        p = LEGAL
-    return p
+        pass
+    say(f'{CONF}: txpower={value} is not legal, macos or a number from 15 to 20; using legal')
+    return 'legal'
+
+
+def tx_power(macos):
+    """The limit in dBm EIRP; macos is macOS's power on the band asked for."""
+    value = configured()
+    return {'legal': LEGAL, 'macos': macos}.get(value, value)
 
 
 def antenna_gain(name):
