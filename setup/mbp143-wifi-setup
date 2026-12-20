@@ -14,26 +14,34 @@ install (root; the package runs it after installing):
   4. writes the firmware: linux-firmware's brcmfmac43602-pcie.bin, as shipped
      in this package, with the changes in firmware/femPatch.txt (Apple's
      front-end table and Bluetooth setup);
-  5. puts both into /usr/lib/firmware/updates/brcm, where the kernel looks
+  5. gives the Wi-Fi interface a MAC address of this machine's own, the same
+     on every network: the one saved by an earlier install in
+     /var/lib/mbp143-wifi/macaddr; on the upgrade from a version that did
+     not save one, the address the Wi-Fi interface is connected with; else
+     one made from the chip's own address;
+  6. puts both into /usr/lib/firmware/updates/brcm, where the kernel looks
      before linux-firmware's own files, keeps the SROM and its values in
      /var/lib/mbp143-wifi, and loads brcmfmac again.
   The Wi-Fi connection drops for about 20 seconds. If any step fails, nothing
   is written to /usr/lib/firmware/updates and the machine keeps
   linux-firmware's firmware with the package's fixed board file.
 
-remove: deletes what install wrote, and reloads brcmfmac if it is loaded.
+remove: deletes what install wrote, except the saved MAC address, so that
+  a later install gives the machine the same one; reloads brcmfmac if it is
+  loaded.
 show: what install would write, without unloading anything when the SROM
   was read before (it uses /var/lib/mbp143-wifi/srom.bin).
 
 Stdlib only.
 """
-import ctypes, functools, glob, hashlib, json, math, mmap, os, re, struct, subprocess, sys, tempfile, time
+import ctypes, functools, glob, hashlib, json, math, mmap, os, re, shutil, struct, subprocess, sys, tempfile, time
 
 SHARE = os.environ.get('MBP143_WIFI_SHARE', '/usr/share/mbp143-wifi')
 UPDATES = '/usr/lib/firmware/updates/brcm'
 FW_NAME = 'brcmfmac43602-pcie.bin'
 BOARD_NAME = 'brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt'
 STATE = '/var/lib/mbp143-wifi'
+MAC_FILE = f'{STATE}/macaddr'
 CONF = os.environ.get('MBP143_WIFI_CONF', '/etc/mbp143-wifi/setup.conf')
 STOCK_SHA = 'bf4cfc23ee952a3d82ef33a0f5f87853201c98f1bed034876a910f354f37862d'
 PATCHED_SHA = 'b34c409d5cec3c9c3b233db044dc852f796ea7b9371199568a5db17695ecd40b'
@@ -425,27 +433,57 @@ def country(system=None):
     return cc, rev
 
 
+# --- the MAC address --------------------------------------------------------------
+# The board file names the address the firmware gives the Wi-Fi interface,
+# which every network manager uses unless told otherwise. One of this
+# machine's own, the same on every network and over updates and reinstalls of
+# the package; not the chip's own, which macOS uses.
+
+def connected_mac(dev):
+    """The address brcmfmac's interface is connected with, read before the
+    unload. Versions before 1.3.0 had NetworkManager set one per network; the
+    upgrade keeps the one in use. None when not connected (NetworkManager can
+    scan with random addresses) or not locally administered."""
+    for net in glob.glob(f'{dev}/net/*'):
+        try:
+            if open(f'{net}/operstate').read().strip() != 'up':
+                continue
+            mac = open(f'{net}/address').read().strip().lower()
+        except OSError:
+            continue
+        if re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', mac) and int(mac[:2], 16) & 3 == 2:
+            return mac
+    return None
+
+
+def made_mac(chip_mac):
+    """An address made from the chip's own: SHA-256 of "wifi" and its six
+    bytes, the first six bytes of that, locally administered and unicast."""
+    if not re.fullmatch(r'([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}', chip_mac or ''):
+        raise Skip('the chip has no MAC address')
+    h = bytearray(hashlib.sha256(b'wifi' + bytes.fromhex(chip_mac.replace(':', ''))).digest()[:6])
+    h[0] = (h[0] & 0xfc) | 0x02
+    return ':'.join(f'{b:02x}' for b in h)
+
+
+def machine_mac(chip, connected):
+    """The address for the board file, and where it came from."""
+    try:
+        mac = open(MAC_FILE).read().strip()
+        if re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', mac):
+            return mac, MAC_FILE
+    except OSError:
+        pass
+    if connected and os.path.exists(f'{STATE}/srom.bin'):
+        return connected, 'the one the Wi-Fi interface was connected with'
+    return made_mac(chip.get('macaddr')), 'made from the chip\'s own'
+
+
 # --- what gets written ------------------------------------------------------------
 
-def board_file(chip, where):
-    out = ['# Written by mbp143-wifi-setup from its template and this machine\'s Wi-Fi chip.']
-    if 'macaddr' in chip:
-        mac = chip['macaddr']
-        out += [
-            '#',
-            f'# The chip\'s own MAC address, the one macOS uses: {mac}',
-            '# This file sets Broadcom\'s default instead, and NetworkManager gives the',
-            '# Wi-Fi a stable address per network over that',
-            '# (/etc/NetworkManager/conf.d/mbp143-wifi.conf). To use the chip\'s own',
-            '# address, write these three lines to',
-            '# /etc/NetworkManager/conf.d/wifiChipMac.conf and reconnect; package updates',
-            '# leave that file alone, while they write this one again:',
-            '#',
-            '#   [connection-wifiChipMac]',
-            '#   match-device=driver:brcmfmac',
-            f'#   wifi.cloned-mac-address={mac}',
-            '#',
-        ]
+def board_file(chip, where, mac):
+    out = ['# Written by mbp143-wifi-setup from its template and this machine\'s Wi-Fi chip.',
+           f'# macaddr: this machine\'s Wi-Fi address, kept in {MAC_FILE}.']
     for line in open(f'{SHARE}/template.txt'):
         line = line.rstrip('\n')
         if line.endswith('=@srom'):
@@ -459,6 +497,8 @@ def board_file(chip, where):
         elif line.endswith('=@txpower'):
             name = line[:-len('=@txpower')]
             line = f'{name}={antenna_gain(name)}'
+        elif line == 'macaddr=@mac':
+            line = f'macaddr={mac}'
         elif line == 'ccode=@country':
             line = f'ccode={where[0]}'
         elif line == 'regrev=@country':
@@ -505,30 +545,42 @@ def install():
     dev = find_chip()
     # Before the unload, which can take cfg80211 and its country with it.
     where = country(system_country())
+    connected = connected_mac(dev)
     say('reading the Wi-Fi chip; the connection drops for about 20 seconds')
     try:
         unload()
         raw = read_srom(dev)
         table = json.load(open(f'{SHARE}/sromTable.json'))
         chip = srom_vars(raw, table)
-        board, fw = board_file(chip, where), firmware()
+        mac, origin = machine_mac(chip, connected)
+        board, fw = board_file(chip, where, mac), firmware()
         os.makedirs(STATE, exist_ok=True)
+        write(MAC_FILE, f'{mac}\n'.encode())
         write(f'{STATE}/srom.bin', raw)
         write(f'{STATE}/sromVars.txt', ''.join(f'{k}={v}\n' for k, v in chip.items()).encode())
         write(f'{UPDATES}/{BOARD_NAME}', board)
         write(f'{UPDATES}/{FW_NAME}', fw)
+        say(f'MAC address {mac} ({origin})')
         say(f'wrote the board file and the firmware to {UPDATES}')
     except Skip:
         remove_files()
         raise
     finally:
+        # Versions before 1.3.0 had NetworkManager set an address per network
+        # (conf.d/mbp143-wifi.conf); the upgrade deletes that file, and the
+        # reload makes NetworkManager drop it before the Wi-Fi interface comes
+        # back.
+        if shutil.which('nmcli'):
+            subprocess.run(['nmcli', 'general', 'reload', 'conf'], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         load()
 
 
 def show():
     raw = open(f'{STATE}/srom.bin', 'rb').read()
     chip = srom_vars(raw, json.load(open(f'{SHARE}/sromTable.json')))
-    sys.stdout.write(board_file(chip, country(system_country())).decode())
+    mac, _ = machine_mac(chip, None)
+    sys.stdout.write(board_file(chip, country(system_country()), mac).decode())
 
 
 def main():
@@ -543,15 +595,15 @@ def main():
         remove_files()
         if os.path.isdir(STATE):
             for f in os.listdir(STATE):
-                os.remove(f'{STATE}/{f}')
-            os.rmdir(STATE)
+                if f'{STATE}/{f}' != MAC_FILE:
+                    os.remove(f'{STATE}/{f}')
         if loaded():
             try:
                 unload()
             except Skip:
                 pass
             load()
-        say('removed the firmware and board file made for this machine')
+        say(f'removed the firmware and board file made for this machine; kept {MAC_FILE}')
         return
     try:
         install()

@@ -5,8 +5,9 @@
 # its SROM, where the factory stored the board's type and flags and the
 # calibration of each chip. Every other line is written as it stands:
 #
-# - macaddr: Broadcom's default; NetworkManager gives each machine its own
-#   address instead (mbp143-wifi.conf).
+# - macaddr: "@mac", this machine's own address, the same on every network:
+#   kept from an earlier install, else the one the Wi-Fi was connected with
+#   on the upgrade from a version before 1.3.0, else made from the chip's own.
 # - ccode, regrev: "@country", the country of the firmware's channels and
 #   power limits and the revision of its table for it: country in
 #   /etc/mbp143-wifi/setup.conf, else the country the system is set to, else
@@ -53,7 +54,7 @@ boardrev=@srom
 sromrev=@srom
 boardtype=@srom
 devid=0x43ba
-macaddr=00:90:4c:0d:f4:3e
+macaddr=@mac
 ccode=@country
 regrev=@country
 boardflags=@srom

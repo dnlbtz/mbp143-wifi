@@ -4,8 +4,8 @@
 # MacBookPro13,3), originally kernel bugzilla 193121 comment 62. Without a board
 # file the chip runs uncalibrated: 2.4 GHz only, weak signal.
 # Lines of that file this firmware never reads or never uses are left out.
-# The macaddr below is Broadcom's default, the same on every 14,3, so
-# NetworkManager uses a stable per-machine MAC (mbp143-wifi.conf).
+# The macaddr below is Broadcom's default, the same on every 14,3: without
+# the chip's own address there is none to make the machine's from.
 # ccode=DE regrev=2: the firmware's own table for Germany, revision 2, which
 # allows 80 MHz on 5 GHz; revision 0, which brcmfmac sets from the system's
 # country, allows 40 MHz at most. On a system set to another country brcmfmac

@@ -36,8 +36,10 @@ This package fixes all of it, on the machine it is installed on:
   5 GHz.
 - It sets how Wi-Fi shares the 2.4 GHz band with Bluetooth, so Bluetooth
   audio plays without dropouts while Wi-Fi is busy on 2.4 GHz.
-- It gives the machine a MAC address of its own, and moves the
-  connection to 5 GHz when the same network is there.
+- It gives the Wi-Fi interface a MAC address of the machine's own, the
+  same on every network and with every network manager.
+- With NetworkManager it moves the connection to 5 GHz when the same
+  network is there.
 - It keeps the chip over S3 and s2idle: a kernel module,
   `apple_wifi_power`, tells the firmware what macOS's driver tells it,
   and keeps a good copy of the chip's PCI configuration in place of one
@@ -112,7 +114,9 @@ needed.
 The firmware and board file made at install are deleted,
 `apple_wifi_power` is unloaded and the Wi-Fi driver is reloaded. From
 the next start the chip runs on linux-firmware's firmware without a
-board file, as before installing.
+board file, as before installing. The Wi-Fi interface's MAC address
+stays in `/var/lib/mbp143-wifi/macaddr`, so that installing the package
+again gives the machine the same one.
 
 ## Check that it works
 
@@ -189,6 +193,26 @@ another country, write the board file again:
 
     sudo mbp143-wifi-setup install
 
+## MAC address
+
+The board file gives the Wi-Fi interface a MAC address of the machine's
+own, and every network manager uses it, on every network. Without it
+every MacBookPro14,3 would have the same one, Broadcom's default
+`00:90:4c:0d:f4:3e`, and two of them on one network would collide.
+
+The setup makes the address at the first install from the chip's own:
+the first six bytes of SHA-256 of "wifi" and the chip's address, marked
+as locally administered. So it is not the address macOS uses. It is
+kept in `/var/lib/mbp143-wifi/macaddr`; updates and a new install of
+the package use it again:
+
+    $ cat /var/lib/mbp143-wifi/macaddr
+
+Versions before 1.3.0 had NetworkManager give the Wi-Fi interface a
+different address on each network. The upgrade keeps the address the
+Wi-Fi interface is connected with at that moment, and uses it on every
+network from then on.
+
 ## What changes on the machine
 
 - `/usr/lib/firmware/updates/brcm/` gets two files written at install:
@@ -198,20 +222,15 @@ another country, write the board file again:
   while they are there. Updates of linux-firmware do not touch them.
 - `/var/lib/mbp143-wifi/` keeps what was read from the chip: `srom.bin`,
   the raw 2048 bytes, and `sromVars.txt`, the variables the board file
-  takes from it and the chip's own MAC address, as `name=value` lines.
+  takes from it and the chip's own MAC address, as `name=value` lines;
+  and `macaddr`, the Wi-Fi interface's MAC address the board file names,
+  which stays when the package is removed.
 - `/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple
   Inc.-MacBookPro14,3.txt` is the fallback board file, the
   MacBookPro13,3's, for when the chip could not be read. It is used with
   linux-firmware's own firmware.
 - `/etc/mbp143-wifi/setup.conf` holds the transmit power and the
   country.
-- NetworkManager gives the Wi-Fi a stable MAC address per machine and
-  network (`/etc/NetworkManager/conf.d/mbp143-wifi.conf`). The board
-  file carries Broadcom's default address, the same on every 14,3, so
-  two of them on one network would collide without it. The chip's own
-  address, the one macOS uses, is in a comment at the top of the board
-  file in `updates/`, with the lines that make NetworkManager use it
-  instead.
 - When the Wi-Fi connects on 2.4 GHz and the same network is on 5 GHz at
   30 % or better, a NetworkManager dispatcher reconnects once, at most
   every two minutes
@@ -240,13 +259,12 @@ another country, write the board file again:
 |---|---|---|
 | `firmware/brcmfmac43602-pcie.bin` | linux-firmware's firmware for the BCM43602, version 7.35.177.61 (2015), 635449 bytes, unmodified | The base the setup patches. Carried in the package so the patch always meets the file it was written for. |
 | `firmware/femPatch.txt` | 5 changes, 399 bytes | Apple's front-end table for this board (384 bytes) and the branch that loads it; the chip control and PHY register setup macOS does for this board (Bluetooth shares an antenna with Wi-Fi). Every change lists the bytes it expects. |
-| `board/template.txt` | the board file, 165 variables | 131 lines `name=@srom`, filled from the chip; 12 `@txcal`, computed from the factory's power readings on the chip; 6 `@txpower`, from `setup.conf`; 2 `@country`, from `setup.conf`, the system and `countries.txt`; 14 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
+| `board/template.txt` | the board file, 165 variables | 131 lines `name=@srom`, filled from the chip; 12 `@txcal`, computed from the factory's power readings on the chip; 6 `@txpower`, from `setup.conf`; 2 `@country`, from `setup.conf`, the system and `countries.txt`; 1 `@mac`, the machine's MAC address; 13 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
 | `board/sromTable.json` | 895 rows of Broadcom's SROM variable tables | Where in the chip's SROM each variable and the factory's power readings are stored, and how they are written. |
 | `board/countries.txt` | the firmware's 234 countries, one revision each | The revision of each country's table the board file names: no 2.4 GHz channel that revision 0 lacks, then the most 80 MHz channels on 5 GHz (207 countries have some), read from the firmware on a MacBookPro14,3. |
 | `board/fixed.txt` | the MacBookPro13,3's board file, set to Germany revision 2 | The fallback. |
 | `setup/mbp143-wifi-setup` | Python, standard library only | Reads the SROM, writes the board file and the firmware (`install`), deletes them (`remove`), prints the board file it would write (`show`). |
 | `conf/setup.conf` | settings for the setup | The transmit power and the country. |
-| `conf/mbp143-wifi.conf` | NetworkManager setting | The stable MAC address. |
 | `conf/91-wifi-prefer-5ghz` | NetworkManager dispatcher | The move to 5 GHz. |
 | `apple_wifi_power/apple_wifi_power.c` | kernel module, built by DKMS (`dkms.conf`) | `PDEN(1)` before every S3, s2idle and hibernation; the chip's saved PCI configuration replaced by the last good one when it reads all ones. A device of its own, linked to the chip as its supplier, so the kernel puts it to sleep after the chip's configuration is saved and wakes it before the configuration is written back. |
 
@@ -263,7 +281,9 @@ for the variables the board file needs.
 
 The line before it says why. Common causes: the Wi-Fi driver could not
 be unloaded (something holds it), or the machine is not a
-MacBookPro14,3. Run the setup again by hand when the cause is gone:
+MacBookPro14,3. On the fallback the Wi-Fi interface has Broadcom's
+default MAC address, the same on every 14,3. Run the setup again by hand
+when the cause is gone:
 
     sudo mbp143-wifi-setup install
 
