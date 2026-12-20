@@ -51,20 +51,22 @@ Sound on the same machine (speakers, headset microphone):
 ## How it performs
 
 The same MacBookPro14,3, the same spot, the same access point, measured
-against a computer on the wired network. Two runs in the order without,
-with, with, without; at each load 3 x 10 s of TCP each way. Mbit/s:
+against a computer on the wired network, with the transmit power at
+the legal limit (`txpower=legal`, the default). Two runs, in which
+without and with took turns twice each; at each load 3 x 10 s of TCP
+each way. Mbit/s:
 
 | | without | with mbp143-wifi |
 |---|---|---|
-| 5 GHz signal | -72 to -69 dBm | -59 to -56 dBm |
-| 5 GHz upload | 99 / 165 / 182 | 275 / 289 / 301 |
-| 5 GHz download | 208 / 225 / 238 | 297 / 325 / 335 |
-| 2.4 GHz signal | -81 to -80 dBm | -55 to -53 dBm |
-| 2.4 GHz upload | 10 / 16 / 25 | 39 / 54 / 65 |
-| 2.4 GHz download | 8 / 13 / 15 | 67 / 79 / 86 |
+| 5 GHz signal | -67 to -65 dBm | -55 to -54 dBm |
+| 5 GHz upload | 228 / 265 / 296 | 222 / 254 / 315 |
+| 5 GHz download | 268 / 294 / 303 | 319 / 350 / 370 |
+| 2.4 GHz signal | -81 to -78 dBm | -57 to -55 dBm |
+| 2.4 GHz upload | 21 / 28 / 31 | 6 / 48 / 68 |
+| 2.4 GHz download | 10 / 14 / 17 | 28 / 79 / 84 |
 
 5 GHz on an 80 MHz channel, 2.4 GHz on a 20 MHz channel; lowest, median
-and highest of 12 measurements each (2026-11-18).
+and highest of 12 measurements each (2026-12-20).
 
 "Without" is linux-firmware's firmware with a board file for the
 MacBookPro13,3, the best that existed for this machine before. Signal in
@@ -152,8 +154,8 @@ The power is that of all three antennas together, with their gain
 140. Channels 36 to 48 allow 23 dBm, but the firmware has one setting
 for all of 5 GHz.
 
-After a change, write the board file again; the Wi-Fi drops for about
-20 seconds:
+After a change, write the board file again; the Wi-Fi connection drops
+for about 20 seconds:
 
     sudo mbp143-wifi-setup install
 
@@ -246,21 +248,20 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
   linux-firmware's own firmware.
 - `/etc/mbp143-wifi/setup.conf` holds the transmit power and the
   country.
-- When the Wi-Fi connects on 2.4 GHz and the same network is on 5 GHz at
-  30 % or better, a NetworkManager dispatcher reconnects once, at most
-  every two minutes
+- When the Wi-Fi interface connects on 2.4 GHz and the same network is
+  on 5 GHz at 30 % or better, a NetworkManager dispatcher reconnects
+  once, at most every two minutes
   (`/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz`).
 - `apple_wifi_power.ko`, built by DKMS for every installed kernel, in
   the kernel's `updates/dkms/`. The kernel loads it at boot on a
   MacBookPro14,3 only. It calls the Wi-Fi device's firmware method
   `PDEN` with 1 at load and before every S3, s2idle and hibernation, as
-  macOS's driver does: then the firmware's power-off for the chip's
-  PCIe slot disables the link and cuts the chip's power, and its
-  power-on waits for the chip. It also keeps the last PCI configuration
-  saved from the answering chip and puts it in place of a saved one
-  that is all ones (a chip that did not answer when the system went to
-  sleep); the
-  kernel log then says "saved config space reads 0xffffffff". The
+  macOS's driver does: then the firmware's power-off for the chip's PCIe
+  slot disables the link and cuts the chip's power, and its power-on
+  waits for the chip. It also keeps the last PCI configuration saved
+  from the answering chip and puts it in place of a saved one that is
+  all ones (a chip that did not answer when the system went to sleep);
+  the kernel log then says "saved config space reads 0xffffffff". The
   firmware method's effect lasts until the next start.
 - The board file starts the firmware in the table of the country named
   in `setup.conf`, else the one the system is set to, else Germany (DE),
@@ -277,7 +278,7 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
 | `board/template.txt` | the board file, 165 variables | 131 lines `name=@srom`, filled from the chip; 12 `@txcal`, computed from the factory's power readings on the chip; 6 `@txpower`, from `setup.conf`; 2 `@country`, from `setup.conf`, the system and `countries.txt`; 1 `@mac`, the machine's MAC address; 13 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
 | `board/sromTable.json` | 895 rows of Broadcom's SROM variable tables | Where in the chip's SROM each variable and the factory's power readings are stored, and how they are written. |
 | `board/countries.txt` | the firmware's 234 countries, one revision each | The revision of each country's table the board file names: no 2.4 GHz channel that revision 0 lacks, then the most 80 MHz channels on 5 GHz (207 countries have some), read from the firmware on a MacBookPro14,3. |
-| `board/fixed.txt` | the MacBookPro13,3's board file, set to Germany revision 2 | The fallback. |
+| `board/fixed.txt` | the MacBookPro13,3's board file, set to Germany (DE) revision 2 | The fallback. |
 | `setup/mbp143-wifi-setup` | Python, standard library only | Reads the SROM, writes the board file and the firmware (`install`), deletes them (`remove`), prints the board file it would write (`show`). |
 | `conf/setup.conf` | settings for the setup | The transmit power and the country. |
 | `conf/91-wifi-prefer-5ghz` | NetworkManager dispatcher | The move to 5 GHz. |
@@ -311,10 +312,10 @@ them at every channel change. If it still happens, the machine is on the
 fallback: check `/var/lib/mbp143-wifi/sromVars.txt`. Until then, shut
 down macOS and switch on, instead of restarting.
 
-### Bluetooth audio stutters while the Wi-Fi is busy on 2.4 GHz
+### Bluetooth audio stutters while Wi-Fi is busy on 2.4 GHz
 
 Bluetooth and Wi-Fi share one antenna on this machine. With this package
-the Wi-Fi really transmits on 2.4 GHz, and takes air time from
+the Wi-Fi chip really transmits on 2.4 GHz, and takes air time from
 Bluetooth. On 5 GHz they do not compete.
 
 ## Build from source
