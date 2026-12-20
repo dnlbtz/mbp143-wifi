@@ -33,6 +33,7 @@ package() {
   install -Dm644 firmware/femPatch.txt "$share/femPatch.txt"
   install -Dm644 board/template.txt "$share/template.txt"
   install -Dm644 board/sromTable.json "$share/sromTable.json"
+  install -Dm644 board/countries.txt "$share/countries.txt"
   install -Dm755 setup/mbp143-wifi-setup "$pkgdir/usr/bin/mbp143-wifi-setup"
   install -Dm644 board/fixed.txt \
     "$pkgdir/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt"

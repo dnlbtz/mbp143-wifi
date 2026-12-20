@@ -7,8 +7,14 @@
 #
 # - macaddr: Broadcom's default; NetworkManager gives each machine its own
 #   address instead (mbp143-wifi.conf).
-# - ccode, regrev: the firmware's table for Germany, revision 2, which allows
-#   80 MHz channels on 5 GHz. Elsewhere brcmfmac switches to the local table.
+# - ccode, regrev: "@country", the country of the firmware's channels and
+#   power limits and the revision of its table for it: country in
+#   /etc/mbp143-wifi/setup.conf, else the country the system is set to, else
+#   Germany; the revision from countries.txt, the one with the most 80 MHz
+#   channels on 5 GHz. brcmfmac moves the firmware to the country the system
+#   learns later, at revision 0, which in 134 of the 234 countries has no
+#   80 MHz channels; it leaves the revision alone when the country stays the
+#   same.
 # - boardflags3: the firmware does not start with the chip's own value.
 # - pa2ga*, pa5ga*, pa5g40a*, pa5g80a*: "@txcal", how each chain's power
 #   detector reads on 2.4 GHz and on 5 GHz at 20, 40 and 80 MHz, fitted to the
@@ -48,8 +54,8 @@ sromrev=@srom
 boardtype=@srom
 devid=0x43ba
 macaddr=00:90:4c:0d:f4:3e
-ccode=DE
-regrev=2
+ccode=@country
+regrev=@country
 boardflags=@srom
 boardflags2=@srom
 boardflags3=0x4200000d

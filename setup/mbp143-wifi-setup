@@ -7,8 +7,10 @@ install (root; the package runs it after installing):
   2. unloads brcmfmac and reads the chip's SROM over PCIe: board type, flags
      and the factory calibration of this chip;
   3. writes the board file from board/template.txt, each "name=@srom" line
-     with the chip's value, and the transmit power from the chip's factory
-     readings and txpower in /etc/mbp143-wifi/setup.conf;
+     with the chip's value, the transmit power from the chip's factory
+     readings and txpower in /etc/mbp143-wifi/setup.conf, and the country:
+     country in setup.conf, else the one the system is set to, else Germany,
+     with the firmware's revision for it from board/countries.txt;
   4. writes the firmware: linux-firmware's brcmfmac43602-pcie.bin, as shipped
      in this package, with the changes in firmware/femPatch.txt (Apple's
      front-end table and Bluetooth setup);
@@ -25,7 +27,7 @@ show: what install would write, without unloading anything when the SROM
 
 Stdlib only.
 """
-import ctypes, functools, glob, hashlib, json, math, mmap, os, struct, subprocess, sys, tempfile, time
+import ctypes, functools, glob, hashlib, json, math, mmap, os, re, struct, subprocess, sys, tempfile, time
 
 SHARE = os.environ.get('MBP143_WIFI_SHARE', '/usr/share/mbp143-wifi')
 UPDATES = '/usr/lib/firmware/updates/brcm'
@@ -313,18 +315,24 @@ def pa_params(chip, name):
     return ','.join(str(x) for x in out)
 
 
+def conf(name):
+    """A setting from setup.conf, or None."""
+    value = None
+    try:
+        for line in open(CONF):
+            key, _, v = line.partition('#')[0].partition('=')
+            if key.strip() == name:
+                value = v.strip()
+    except FileNotFoundError:
+        pass
+    return value
+
+
 @functools.lru_cache
 def tx_power(macos):
     """The limit from the configuration in dBm EIRP; macos is macOS's power on
     the band asked for."""
-    value = 'legal'
-    try:
-        for line in open(CONF):
-            key, _, v = line.partition('#')[0].partition('=')
-            if key.strip() == 'txpower':
-                value = v.strip()
-    except FileNotFoundError:
-        pass
+    value = conf('txpower') or 'legal'
     try:
         p = {'legal': LEGAL, 'macos': macos}.get(value) or float(value)
         if not 15 <= p <= LEGAL:
@@ -344,9 +352,82 @@ def antenna_gain(name):
     return quarters >> 2 | (quarters & 3) << 6
 
 
+# --- the country ------------------------------------------------------------------
+# The firmware has a table of channels and power limits per country, in several
+# revisions; the board file names the country and the revision it starts in.
+# brcmfmac moves the firmware to the country the kernel learns later (from the
+# access point, or the user), but at revision 0, and only when the letters
+# differ: so the board file's country keeps its revision. board/countries.txt
+# holds, per country, the revision with the most 80 MHz channels on 5 GHz.
+
+DEFAULT_COUNTRY = ('DE', 'Germany')
+
+
+def system_country():
+    """The country the system is set to, and where that was read; None when
+    it is set to none ("00", the world table)."""
+    try:
+        out = subprocess.run(['iw', 'reg', 'get'], capture_output=True, text=True, check=False).stdout
+        m = re.search(r'^global\ncountry ([A-Z]{2}):', out, re.M)
+        if m and m[1] != '00':
+            return m[1], 'iw reg get'
+    except FileNotFoundError:
+        pass
+    try:
+        v = open('/sys/module/cfg80211/parameters/ieee80211_regdom').read().strip()
+        if re.fullmatch('[A-Z]{2}', v) and v != '00':
+            return v, 'cfg80211.ieee80211_regdom'
+    except OSError:
+        pass
+    try:
+        for line in open('/etc/conf.d/wireless-regdom'):
+            m = re.fullmatch(r'\s*WIRELESS_REGDOM\s*=\s*"?([A-Z]{2})"?\s*', line)
+            if m and m[1] != '00':
+                return m[1], '/etc/conf.d/wireless-regdom'
+    except OSError:
+        pass
+    return None
+
+
+def revisions():
+    """countries.txt: per country the revision and its number of 80 MHz
+    channels on 5 GHz."""
+    out = {}
+    for line in open(f'{SHARE}/countries.txt'):
+        line = line.partition('#')[0].split()
+        if len(line) == 3:
+            out[line[0]] = int(line[1]), int(line[2])
+    return out
+
+
+def country(system=None):
+    """The country and revision the board file starts the firmware in:
+    country= in setup.conf, else the system's (system, read before brcmfmac
+    is unloaded), else Germany."""
+    table = revisions()
+    named = (conf('country') or '').upper()
+    cc = None
+    if named:
+        if named in table:
+            cc, where = named, CONF
+        else:
+            say(f'{CONF}: the firmware has no table for country={named}; using {DEFAULT_COUNTRY[1]}')
+    elif system:
+        if system[0] in table:
+            cc, where = system
+        else:
+            say(f'the firmware has no table for {system[0]} ({system[1]}); using {DEFAULT_COUNTRY[1]}')
+    if cc is None:
+        cc, where = DEFAULT_COUNTRY[0], 'the default'
+    rev, wide = table[cc]
+    say(f'country {cc} ({where}), the firmware\'s table revision {rev}'
+        + ('' if wide else ', which has no 80 MHz channels'))
+    return cc, rev
+
+
 # --- what gets written ------------------------------------------------------------
 
-def board_file(chip):
+def board_file(chip, where):
     out = ['# Written by mbp143-wifi-setup from its template and this machine\'s Wi-Fi chip.']
     if 'macaddr' in chip:
         mac = chip['macaddr']
@@ -378,6 +459,10 @@ def board_file(chip):
         elif line.endswith('=@txpower'):
             name = line[:-len('=@txpower')]
             line = f'{name}={antenna_gain(name)}'
+        elif line == 'ccode=@country':
+            line = f'ccode={where[0]}'
+        elif line == 'regrev=@country':
+            line = f'regrev={where[1]}'
         elif line.startswith('#') or not line:
             continue
         out.append(line)
@@ -418,13 +503,15 @@ def remove_files():
 
 def install():
     dev = find_chip()
+    # Before the unload, which can take cfg80211 and its country with it.
+    where = country(system_country())
     say('reading the Wi-Fi chip; the connection drops for about 20 seconds')
     try:
         unload()
         raw = read_srom(dev)
         table = json.load(open(f'{SHARE}/sromTable.json'))
         chip = srom_vars(raw, table)
-        board, fw = board_file(chip), firmware()
+        board, fw = board_file(chip, where), firmware()
         os.makedirs(STATE, exist_ok=True)
         write(f'{STATE}/srom.bin', raw)
         write(f'{STATE}/sromVars.txt', ''.join(f'{k}={v}\n' for k, v in chip.items()).encode())
@@ -441,7 +528,7 @@ def install():
 def show():
     raw = open(f'{STATE}/srom.bin', 'rb').read()
     chip = srom_vars(raw, json.load(open(f'{SHARE}/sromTable.json')))
-    sys.stdout.write(board_file(chip).decode())
+    sys.stdout.write(board_file(chip, country(system_country())).decode())
 
 
 def main():

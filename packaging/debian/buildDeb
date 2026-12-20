@@ -14,6 +14,7 @@ install -Dm644 "$src/firmware/brcmfmac43602-pcie.bin" "$share/brcmfmac43602-pcie
 install -Dm644 "$src/firmware/femPatch.txt" "$share/femPatch.txt"
 install -Dm644 "$src/board/template.txt" "$share/template.txt"
 install -Dm644 "$src/board/sromTable.json" "$share/sromTable.json"
+install -Dm644 "$src/board/countries.txt" "$share/countries.txt"
 install -Dm755 "$src/setup/mbp143-wifi-setup" "$root/usr/sbin/mbp143-wifi-setup"
 install -Dm644 "$src/board/fixed.txt" \
   "$root/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt"

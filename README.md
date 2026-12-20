@@ -31,6 +31,9 @@ This package fixes all of it, on the machine it is installed on:
   for this board and the chip setup macOS does for it.
 - It keeps the transmit power at the legal limit, or at a
   lower one you choose.
+- It starts the chip in the firmware's table for the local country,
+  in the revision of that table with the most 80 MHz channels on
+  5 GHz.
 - It sets how Wi-Fi shares the 2.4 GHz band with Bluetooth, so Bluetooth
   audio plays without dropouts while Wi-Fi is busy on 2.4 GHz.
 - It gives the machine a MAC address of its own, and moves the
@@ -150,9 +153,41 @@ After a change, write the board file again; the Wi-Fi drops for about
 
     sudo mbp143-wifi-setup install
 
-The values hold with the firmware's table for Germany. In a country
-where that table allows more or less, the power moves by the same
+The values hold with the firmware's table for Germany (DE). With another
+country's table that allows more or less, the power moves by the same
 amount.
+
+## Country
+
+The firmware has a table of channels and power limits for each
+country, most of them in several revisions. The board file names the
+country and the revision the chip starts in. The setup takes the
+country from `/etc/mbp143-wifi/setup.conf`, as its two-letter code,
+here Colombia (CO):
+
+    country=CO
+
+Without that line it takes the country the system is set to (`iw reg
+get`), which the system usually learns from the access point at the
+first connection; when the system has none, Germany (DE). Of that
+country's revisions it writes the one with the most 80 MHz channels on
+5 GHz (`board/countries.txt`), and says which:
+
+    mbp143-wifi: country CO (iw reg get), the firmware's table revision 6
+
+On 5 GHz an 80 MHz channel moved 1.6 to 1.7 times as much as the 40 MHz
+that revision 0 of the table for Germany (DE) allows (median upload 249
+against 145 Mbit/s, download 265 against 166, same machine and access
+point). For a country the firmware has no table for, the setup writes
+Germany (DE) and says so.
+
+When the system's country changes later, brcmfmac moves the firmware
+to the new country at revision 0, which in 134 of the 234 countries
+has no 80 MHz channels; a change back does the same. A restart in the
+board file's country brings its revision back. After moving to
+another country, write the board file again:
+
+    sudo mbp143-wifi-setup install
 
 ## What changes on the machine
 
@@ -168,7 +203,8 @@ amount.
   Inc.-MacBookPro14,3.txt` is the fallback board file, the
   MacBookPro13,3's, for when the chip could not be read. It is used with
   linux-firmware's own firmware.
-- `/etc/mbp143-wifi/setup.conf` holds the transmit power.
+- `/etc/mbp143-wifi/setup.conf` holds the transmit power and the
+  country.
 - NetworkManager gives the Wi-Fi a stable MAC address per machine and
   network (`/etc/NetworkManager/conf.d/mbp143-wifi.conf`). The board
   file carries Broadcom's default address, the same on every 14,3, so
@@ -192,10 +228,11 @@ amount.
   sleep); the
   kernel log then says "saved config space reads 0xffffffff". The
   firmware method's effect lasts until the next start.
-- The board file starts the firmware in its table for Germany, revision
-  2, which allows 80 MHz channels on 5 GHz. On a system set to another
-  country brcmfmac switches the firmware to that country's table, as it
-  does without this package.
+- The board file starts the firmware in the table of the country named
+  in `setup.conf`, else the one the system is set to, else Germany (DE),
+  at the revision with the most 80 MHz channels on 5 GHz. When the
+  system's country changes later, brcmfmac switches the firmware to the
+  new country's table at revision 0, as it does without this package.
 
 ## The parts
 
@@ -203,11 +240,12 @@ amount.
 |---|---|---|
 | `firmware/brcmfmac43602-pcie.bin` | linux-firmware's firmware for the BCM43602, version 7.35.177.61 (2015), 635449 bytes, unmodified | The base the setup patches. Carried in the package so the patch always meets the file it was written for. |
 | `firmware/femPatch.txt` | 5 changes, 399 bytes | Apple's front-end table for this board (384 bytes) and the branch that loads it; the chip control and PHY register setup macOS does for this board (Bluetooth shares an antenna with Wi-Fi). Every change lists the bytes it expects. |
-| `board/template.txt` | the board file, 165 variables | 131 lines `name=@srom`, filled from the chip; 12 `@txcal`, computed from the factory's power readings on the chip; 6 `@txpower`, from `setup.conf`; 16 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
+| `board/template.txt` | the board file, 165 variables | 131 lines `name=@srom`, filled from the chip; 12 `@txcal`, computed from the factory's power readings on the chip; 6 `@txpower`, from `setup.conf`; 2 `@country`, from `setup.conf`, the system and `countries.txt`; 14 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
 | `board/sromTable.json` | 895 rows of Broadcom's SROM variable tables | Where in the chip's SROM each variable and the factory's power readings are stored, and how they are written. |
+| `board/countries.txt` | the firmware's 234 countries, one revision each | The revision of each country's table the board file names: no 2.4 GHz channel that revision 0 lacks, then the most 80 MHz channels on 5 GHz (207 countries have some), read from the firmware on a MacBookPro14,3. |
 | `board/fixed.txt` | the MacBookPro13,3's board file, set to Germany revision 2 | The fallback. |
 | `setup/mbp143-wifi-setup` | Python, standard library only | Reads the SROM, writes the board file and the firmware (`install`), deletes them (`remove`), prints the board file it would write (`show`). |
-| `conf/setup.conf` | settings for the setup | The transmit power. |
+| `conf/setup.conf` | settings for the setup | The transmit power and the country. |
 | `conf/mbp143-wifi.conf` | NetworkManager setting | The stable MAC address. |
 | `conf/91-wifi-prefer-5ghz` | NetworkManager dispatcher | The move to 5 GHz. |
 | `apple_wifi_power/apple_wifi_power.c` | kernel module, built by DKMS (`dkms.conf`) | `PDEN(1)` before every S3, s2idle and hibernation; the chip's saved PCI configuration replaced by the last good one when it reads all ones. A device of its own, linked to the chip as its supplier, so the kernel puts it to sleep after the chip's configuration is saved and wakes it before the configuration is written back. |
