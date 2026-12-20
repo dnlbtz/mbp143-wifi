@@ -20,7 +20,7 @@ This package fixes both, on the machine it is installed on:
   writes the board file from it.
 - It writes a firmware: linux-firmware's, with Apple's front-end table
   for this board and the chip setup macOS does for it.
-- It keeps the transmit power on 2.4 GHz at the legal limit, or at a
+- It keeps the transmit power at the legal limit, or at a
   lower one you choose.
 - It sets how Wi-Fi shares the 2.4 GHz band with Bluetooth, so Bluetooth
   audio plays without dropouts while Wi-Fi is busy on 2.4 GHz.
@@ -104,21 +104,25 @@ such file", the install could not read the chip and the machine runs on
 the fallback (see Troubleshooting). On 5 GHz near the access point the
 signal should be in the -50s or -60s dBm.
 
-## Transmit power on 2.4 GHz
+## Transmit power
 
 The limit is in `/etc/mbp143-wifi/setup.conf`:
 
     txpower=legal
 
-| value | power |
-|---|---|
-| `legal` | 20 dBm, the limit in Europe |
-| `macos` | 18.8 dBm, what macOS sends with on this machine |
-| a number from 15 to 20 | that many dBm |
+| value | 2.4 GHz | 5 GHz |
+|---|---|---|
+| `legal` | 20 dBm | 20 dBm |
+| `macos`, what macOS sends with on this machine | 18.8 dBm | 19.5 dBm |
+| a number from 15 to 20 | that many dBm | that many dBm |
 
 The power is that of all three antennas together, with their gain
-(EIRP). After a change, write the board file again; the Wi-Fi drops for
-about 20 seconds:
+(EIRP). 20 dBm is the limit in Europe on 2.4 GHz and on channels 52 to
+140. Channels 36 to 48 allow 23 dBm, but the firmware has one setting
+for all of 5 GHz.
+
+After a change, write the board file again; the Wi-Fi drops for about
+20 seconds:
 
     sudo mbp143-wifi-setup install
 
@@ -140,7 +144,7 @@ amount.
   Inc.-MacBookPro14,3.txt` is the fallback board file, the
   MacBookPro13,3's, for when the chip could not be read. It is used with
   linux-firmware's own firmware.
-- `/etc/mbp143-wifi/setup.conf` holds the transmit power on 2.4 GHz.
+- `/etc/mbp143-wifi/setup.conf` holds the transmit power.
 - NetworkManager gives the Wi-Fi a stable MAC address per machine and
   network (`/etc/NetworkManager/conf.d/mbp143-wifi.conf`). The board
   file carries Broadcom's default address, the same on every 14,3, so
@@ -163,11 +167,11 @@ amount.
 |---|---|---|
 | `firmware/brcmfmac43602-pcie.bin` | linux-firmware's firmware for the BCM43602, version 7.35.177.61 (2015), 635449 bytes, unmodified | The base the setup patches. Carried in the package so the patch always meets the file it was written for. |
 | `firmware/femPatch.txt` | 5 changes, 399 bytes | Apple's front-end table for this board (384 bytes) and the branch that loads it; the chip control and PHY register setup macOS does for this board (Bluetooth shares an antenna with Wi-Fi). Every change lists the bytes it expects. |
-| `board/template.txt` | the board file, 165 variables | 141 lines `name=@srom`, filled from the chip; 3 `@txcal`, computed from the factory's power readings on the chip; 3 `@txpower`, from `setup.conf`; 18 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
-| `board/sromTable.json` | 283 rows of Broadcom's SROM variable tables | Where in the chip's SROM each variable and the factory's power readings are stored, and how they are written. |
+| `board/template.txt` | the board file, 165 variables | 131 lines `name=@srom`, filled from the chip; 12 `@txcal`, computed from the factory's power readings on the chip; 6 `@txpower`, from `setup.conf`; 16 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
+| `board/sromTable.json` | 895 rows of Broadcom's SROM variable tables | Where in the chip's SROM each variable and the factory's power readings are stored, and how they are written. |
 | `board/fixed.txt` | the MacBookPro13,3's board file, set to Germany revision 2 | The fallback. |
 | `setup/mbp143-wifi-setup` | Python, standard library only | Reads the SROM, writes the board file and the firmware (`install`), deletes them (`remove`), prints the board file it would write (`show`). |
-| `conf/setup.conf` | settings for the setup | The transmit power on 2.4 GHz. |
+| `conf/setup.conf` | settings for the setup | The transmit power. |
 | `conf/mbp143-wifi.conf` | NetworkManager setting | The stable MAC address. |
 | `conf/91-wifi-prefer-5ghz` | NetworkManager dispatcher | The move to 5 GHz. |
 

@@ -10,15 +10,17 @@
 # - ccode, regrev: the firmware's table for Germany, revision 2, which allows
 #   80 MHz channels on 5 GHz. Elsewhere brcmfmac switches to the local table.
 # - boardflags3: the firmware does not start with the chip's own value.
-# - pa2ga0, pa2ga1, pa2ga2: "@txcal", how each chain's power detector reads
-#   on 2.4 GHz, fitted to the factory's readings of this chip.
+# - pa2ga*, pa5ga*, pa5g40a*, pa5g80a*: "@txcal", how each chain's power
+#   detector reads on 2.4 GHz and on 5 GHz at 20, 40 and 80 MHz, fitted to the
+#   factory's readings of this chip. The chip's own values are the same on every
+#   machine and up to 2.5 dB off.
 # - pdgain2g: 24 makes the firmware read pa2ga0 to pa2ga2 with the formula they
 #   are made for. The chip's own value, 28, selects another one, with which the
 #   firmware cannot measure its power and sends far above its own limit.
-# - agbg0, agbg1, agbg2: "@txpower", the antenna gain on 2.4 GHz, from which
-#   the firmware computes its power limit. Set so that the three antennas
-#   together stay at the power chosen in /etc/mbp143-wifi/setup.conf.
-# - aga0, aga1: antenna gains on 5 GHz from the MacBookPro13,3's board file.
+# - agbg0 to agbg2, aga0 to aga2: "@txpower", the antenna gain on 2.4 and on
+#   5 GHz, from which the firmware computes its power limit. Set so that the
+#   three antennas together stay at the power chosen in
+#   /etc/mbp143-wifi/setup.conf.
 # - rssicorrnorm_c0, rssicorrnorm_c1: the chip's own make the reported
 #   signal 8 to 12 dB wrong with this firmware.
 # - btc_mode, btc_params82: how Wi-Fi shares the 2.4 GHz air with Bluetooth.
@@ -28,8 +30,9 @@
 #   busy on 2.4 GHz; with these it plays cleanly. Wi-Fi loses nothing while
 #   no audio plays, and about 15 % on 2.4 GHz while it does.
 # - AvVmid_c*: the power detectors' supply, as pairs for 2.4 GHz and four parts
-#   of 5 GHz. On 2.4 GHz macOS's, which the factory's readings belong to; on
-#   5 GHz the MacBookPro13,3's board file's.
+#   of 5 GHz. macOS's, which the factory's readings belong to. With the
+#   MacBookPro13,3's, the third chain's detector is off on 5 GHz and the chain
+#   sends 10 dB too strong.
 # - devid, muxenab, rssicorrnorm5g_c*: not stored on the chip; they come from
 #   the MacBookPro13,3's board file.
 #
@@ -63,8 +66,8 @@ femctrl=@srom
 agbg0=@txpower
 agbg1=@txpower
 agbg2=@txpower
-aga0=2
-aga1=2
+aga0=@txpower
+aga1=@txpower
 rssicorrnorm_c0=4,4
 rssicorrnorm_c1=4,4
 rssicorrnorm5g_c0=1,2,3,1,2,3,1,2,3,1,2,3
@@ -85,14 +88,14 @@ mcsbw202gpo=@srom
 mcsbw402gpo=@srom
 dot11agofdmhrbw202gpo=@srom
 ofdmlrbw202gpo=@srom
-AvVmid_c0=2,120,2,125,2,125,2,135,2,135
-AvVmid_c1=2,115,3,100,3,100,3,100,3,100
-AvVmid_c2=2,115,0,0,0,0,0,0,0,0
+AvVmid_c0=2,120,2,123,2,123,2,123,2,123
+AvVmid_c1=2,115,2,123,2,123,2,123,2,123
+AvVmid_c2=2,115,2,123,2,123,2,123,2,123
 tworangetssi5g=@srom
 subband5gver=@srom
 pdgain5g=@srom
-pa5ga0=@srom
-pa5ga1=@srom
+pa5ga0=@txcal
+pa5ga1=@txcal
 mcsbw205glpo=@srom
 mcsbw405glpo=@srom
 mcsbw805glpo=@srom
@@ -123,7 +126,7 @@ rawtempsense=@srom
 phycal_tempdelta=@srom
 temps_period=@srom
 temps_hysteresis=@srom
-aga2=@srom
+aga2=@txpower
 noiselvl2ga2=@srom
 noiselvl5ga2=@srom
 rxgainerr2ga2=@srom
@@ -148,23 +151,23 @@ maxp5gb0a2=@srom
 maxp5gb1a2=@srom
 maxp5gb2a2=@srom
 maxp5gb3a2=@srom
-pa5ga2=@srom
-pa5g40a2=@srom
-pa5g80a2=@srom
+pa5ga2=@txcal
+pa5g40a2=@txcal
+pa5g80a2=@txcal
 maxp5gb4a0=@srom
 maxp5gb0a0=@srom
 maxp5gb1a0=@srom
 maxp5gb2a0=@srom
 maxp5gb3a0=@srom
-pa5g40a0=@srom
-pa5g80a0=@srom
+pa5g40a0=@txcal
+pa5g80a0=@txcal
 maxp5gb4a1=@srom
 maxp5gb0a1=@srom
 maxp5gb1a1=@srom
 maxp5gb2a1=@srom
 maxp5gb3a1=@srom
-pa5g40a1=@srom
-pa5g80a1=@srom
+pa5g40a1=@txcal
+pa5g80a1=@txcal
 mcsbw205gx1po=@srom
 mcsbw405gx1po=@srom
 mcsbw805gx1po=@srom
