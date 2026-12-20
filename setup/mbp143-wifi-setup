@@ -7,7 +7,8 @@ install (root; the package runs it after installing):
   2. unloads brcmfmac and reads the chip's SROM over PCIe: board type, flags
      and the factory calibration of this chip;
   3. writes the board file from board/template.txt, each "name=@srom" line
-     with the chip's value;
+     with the chip's value, and the 2.4 GHz transmit power from the chip's
+     factory readings and txpower in /etc/mbp143-wifi/setup.conf;
   4. writes the firmware: linux-firmware's brcmfmac43602-pcie.bin, as shipped
      in this package, with the changes in firmware/femPatch.txt (Apple's
      front-end table and Bluetooth setup);
@@ -24,13 +25,14 @@ show: what install would write, without unloading anything when the SROM
 
 Stdlib only.
 """
-import ctypes, glob, hashlib, json, mmap, os, struct, subprocess, sys, tempfile, time
+import ctypes, glob, hashlib, json, math, mmap, os, struct, subprocess, sys, tempfile, time
 
 SHARE = os.environ.get('MBP143_WIFI_SHARE', '/usr/share/mbp143-wifi')
 UPDATES = '/usr/lib/firmware/updates/brcm'
 FW_NAME = 'brcmfmac43602-pcie.bin'
 BOARD_NAME = 'brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt'
 STATE = '/var/lib/mbp143-wifi'
+CONF = os.environ.get('MBP143_WIFI_CONF', '/etc/mbp143-wifi/setup.conf')
 STOCK_SHA = 'bf4cfc23ee952a3d82ef33a0f5f87853201c98f1bed034876a910f354f37862d'
 PATCHED_SHA = 'b34c409d5cec3c9c3b233db044dc852f796ea7b9371199568a5db17695ecd40b'
 MODULES = ('brcmfmac_wcc', 'brcmfmac')
@@ -224,9 +226,102 @@ def srom_vars(raw, table):
     return out
 
 
+# --- the transmit power on 2.4 GHz ------------------------------------------------
+# The chip measures its own transmit power with a detector per chain and steers
+# by it. At the factory the detectors were read on channel 7 at powers 1 dB
+# apart. macOS uses those readings as they are; this firmware turns a reading
+# into a power with a formula, whose four parameters per chain are pa2ga0 to
+# pa2ga2, so they are fitted to the readings.
+
+ANTENNA_GAIN = 5.5                  # dB on 2.4 GHz: the chip's agbg0 to agbg2
+CHAINS_GAIN = 10 * math.log10(3) - 4.5      # dB: a frame goes out on all three
+                                    # chains, each 4.5 dB below the firmware's
+                                    # limit for a single one
+FW_LIMIT = 17.5                     # dBm for a single chain: the firmware's table
+                                    # for Germany, before it subtracts agbg0
+POWERS = {'legal': 20.0, 'macos': 18.8}     # dBm EIRP
+
+
+def est_power(pa, i):
+    """The power in quarter dBm the firmware reads from detector value i (0 to
+    127), in its integer arithmetic (its table builder at 0x1bea34)."""
+    div = lambda a, b: -(-a // b) if (a < 0) != (b < 0) else a // b
+    a, b, c, d = pa
+    v = a * 128 + div(i * b, 2) + div(c * i * i, 128) + div(i * d, i - 128)
+    return 0 if v < 0x2000 else min(v >> 13, 127)
+
+
+def pa_params(chip, core):
+    """pa2ga for a chain: the least squares fit to its factory readings, from
+    4 dBm up. Without usable readings the chip's own pa2ga, the same on every
+    14,3 and up to 2 dB off."""
+    own = chip[f'pa2ga{core}']
+    if chip.get('chan_id_txcal_ch0') != '7' or int(chip['nsteps_txcal']) < 18:
+        say('the chip has no transmit power readings for 2.4 GHz; using its general values')
+        return own
+    tssi = [int(t) for t in chip[f'tssi_chan0_c{core}'].split(',')][:int(chip['nsteps_txcal'])]
+    first = int(chip['ptssi_txcal_ch0'])                # in eighths of a dB
+    pts = [(t / 2, (first + 8 * n) / 2) for n, t in enumerate(tssi)]
+    if any(a[0] <= b[0] for a, b in zip(pts, pts[1:])):
+        say('the chip\'s transmit power readings are out of order; using its general values')
+        return own
+    rows = []
+    for i in range(128):
+        for (x0, p0), (x1, p1) in zip(pts, pts[1:]):
+            if x1 <= i <= x0:
+                p = p0 + (p1 - p0) * (x0 - i) / (x0 - x1)
+                if p >= 16:
+                    rows.append((i, p, [1 / 64, i / 16384, i * i / 1048576, i / (i - 128) / 8192]))
+                break
+    m = [[sum(r[2][a] * r[2][b] for r in rows) for b in range(4)] + [sum(r[2][a] * r[1] for r in rows)]
+         for a in range(4)]
+    for a in range(4):
+        best = max(range(a, 4), key=lambda k: abs(m[k][a]))
+        m[a], m[best] = m[best], m[a]
+        for k in range(4):
+            if k != a:
+                f = m[k][a] / m[a][a]
+                m[k] = [x - f * y for x, y in zip(m[k], m[a])]
+    pa = [round(m[a][4] / m[a][a]) for a in range(4)]
+    if any(not -32768 <= x <= 32767 for x in pa) or \
+            any(abs(est_power(pa, i) + 0.5 - p) > 2 for i, p, _ in rows):
+        say('the chip\'s transmit power readings do not fit; using its general values')
+        return own
+    return ','.join(str(x) for x in pa)
+
+
+def tx_power():
+    """The 2.4 GHz limit from the configuration, in dBm EIRP."""
+    value = 'legal'
+    try:
+        for line in open(CONF):
+            key, _, v = line.partition('#')[0].partition('=')
+            if key.strip() == 'txpower':
+                value = v.strip()
+    except FileNotFoundError:
+        pass
+    try:
+        p = POWERS[value] if value in POWERS else float(value)
+        if not 15 <= p <= POWERS['legal']:
+            raise ValueError
+    except ValueError:
+        say(f'{CONF}: txpower={value} is not legal, macos or a number from 15 to 20; using legal')
+        p = POWERS['legal']
+    return p
+
+
+def antenna_gain(eirp):
+    """agbg0 to agbg2 for a limit in dBm EIRP. The firmware subtracts this gain
+    from its table's limit. Bits 0 to 5 whole dB, 6
+    and 7 quarters."""
+    quarters = math.ceil((FW_LIMIT - (eirp - CHAINS_GAIN - ANTENNA_GAIN)) * 4)
+    return quarters >> 2 | (quarters & 3) << 6
+
+
 # --- what gets written ------------------------------------------------------------
 
 def board_file(chip):
+    gain = antenna_gain(tx_power())
     out = ['# Written by mbp143-wifi-setup from its template and this machine\'s Wi-Fi chip.']
     if 'macaddr' in chip:
         mac = chip['macaddr']
@@ -252,6 +347,11 @@ def board_file(chip):
             if name not in chip:
                 raise Skip(f'the chip has no value for {name}')
             line = f'{name}={chip[name]}'
+        elif line.endswith('=@txcal'):
+            name = line[:-len('=@txcal')]
+            line = f'{name}={pa_params(chip, int(name[-1]))}'
+        elif line.endswith('=@txpower'):
+            line = line.replace('@txpower', str(gain))
         elif line.startswith('#') or not line:
             continue
         out.append(line)

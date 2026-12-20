@@ -17,6 +17,7 @@ install -Dm644 "$src/board/sromTable.json" "$share/sromTable.json"
 install -Dm755 "$src/setup/mbp143-wifi-setup" "$root/usr/sbin/mbp143-wifi-setup"
 install -Dm644 "$src/board/fixed.txt" \
   "$root/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt"
+install -Dm644 "$src/conf/setup.conf" "$root/etc/mbp143-wifi/setup.conf"
 install -Dm644 "$src/conf/mbp143-wifi.conf" "$root/etc/NetworkManager/conf.d/mbp143-wifi.conf"
 install -Dm755 "$src/conf/91-wifi-prefer-5ghz" "$root/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
 doc=$root/usr/share/doc/$pkg
@@ -27,7 +28,8 @@ install -Dm644 "$src/README.md" "$doc/README.md"
 install -m644 "$root/copyright" "$doc/copyright"; rm "$root/copyright"
 
 mkdir -p "$root/DEBIAN"
-printf '%s\n' /etc/NetworkManager/conf.d/mbp143-wifi.conf \
+printf '%s\n' /etc/mbp143-wifi/setup.conf \
+  /etc/NetworkManager/conf.d/mbp143-wifi.conf \
   /etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz > "$root/DEBIAN/conffiles"
 cat > "$root/DEBIAN/control" <<CTRL
 Package: $pkg

@@ -10,14 +10,15 @@
 # - ccode, regrev: the firmware's table for Germany, revision 2, which allows
 #   80 MHz channels on 5 GHz. Elsewhere brcmfmac switches to the local table.
 # - boardflags3: the firmware does not start with the chip's own value.
-# - pa2ga0, pa2ga1, maxp2ga0, maxp2ga1: the 2.4 GHz calibration of chains 0
-#   and 1 from the MacBookPro13,3's board file. With the chip's own values
-#   this firmware does not connect on 2.4 GHz.
-# - pa2ga2, maxp2ga2: chain 1's values from the same file, for chain 2. With
-#   the chip's own values chain 2 does not transmit on 2.4 GHz; with these it
-#   does, and 2.4 GHz gets about a third more upload and a tenth more download.
-# - aga0, aga1, agbg0, agbg1: antenna gains from the same file; the chip's
-#   own lower the 2.4 GHz transmit power by 3.5 dB.
+# - pa2ga0, pa2ga1, pa2ga2: "@txcal", how each chain's power detector reads
+#   on 2.4 GHz, fitted to the factory's readings of this chip.
+# - pdgain2g: 24 makes the firmware read pa2ga0 to pa2ga2 with the formula they
+#   are made for. The chip's own value, 28, selects another one, with which the
+#   firmware cannot measure its power and sends far above its own limit.
+# - agbg0, agbg1, agbg2: "@txpower", the antenna gain on 2.4 GHz, from which
+#   the firmware computes its power limit. Set so that the three antennas
+#   together stay at the power chosen in /etc/mbp143-wifi/setup.conf.
+# - aga0, aga1: antenna gains on 5 GHz from the MacBookPro13,3's board file.
 # - rssicorrnorm_c0, rssicorrnorm_c1: the chip's own make the reported
 #   signal 8 to 12 dB wrong with this firmware.
 # - btc_mode, btc_params82: how Wi-Fi shares the 2.4 GHz air with Bluetooth.
@@ -26,8 +27,11 @@
 #   firmware's 5, and word 82 0x60) Bluetooth audio drops out while Wi-Fi is
 #   busy on 2.4 GHz; with these it plays cleanly. Wi-Fi loses nothing while
 #   no audio plays, and about 15 % on 2.4 GHz while it does.
-# - devid, muxenab, AvVmid_c*, rssicorrnorm5g_c*: not stored on the chip;
-#   they come from the MacBookPro13,3's board file.
+# - AvVmid_c*: the power detectors' supply, as pairs for 2.4 GHz and four parts
+#   of 5 GHz. On 2.4 GHz macOS's, which the factory's readings belong to; on
+#   5 GHz the MacBookPro13,3's board file's.
+# - devid, muxenab, rssicorrnorm5g_c*: not stored on the chip; they come from
+#   the MacBookPro13,3's board file.
 #
 # The file has only variables this firmware reads. The chip stores more, and
 # the MacBookPro13,3's file has more, but the firmware never looks them up or
@@ -56,8 +60,9 @@ txchain=@srom
 aa2g=@srom
 aa5g=@srom
 femctrl=@srom
-agbg0=2
-agbg1=2
+agbg0=@txpower
+agbg1=@txpower
+agbg2=@txpower
 aga0=2
 aga1=2
 rssicorrnorm_c0=4,4
@@ -69,20 +74,20 @@ sb20in40lrpo=@srom
 dot11agduphrpo=@srom
 dot11agduplrpo=@srom
 tworangetssi2g=@srom
-pdgain2g=@srom
-maxp2ga0=74
-maxp2ga1=74
-pa2ga0=-162,6368,-735
-pa2ga1=-170,6349,-742
+pdgain2g=24
+maxp2ga0=@srom
+maxp2ga1=@srom
+pa2ga0=@txcal
+pa2ga1=@txcal
 cckbw202gpo=@srom
 cckbw20ul2gpo=@srom
 mcsbw202gpo=@srom
 mcsbw402gpo=@srom
 dot11agofdmhrbw202gpo=@srom
 ofdmlrbw202gpo=@srom
-AvVmid_c0=2,140,2,125,2,125,2,135,2,135
-AvVmid_c1=2,140,3,100,3,100,3,100,3,100
-AvVmid_c2=0,0,0,0,0,0,0,0,0,0
+AvVmid_c0=2,120,2,125,2,125,2,135,2,135
+AvVmid_c1=2,115,3,100,3,100,3,100,3,100
+AvVmid_c2=2,115,0,0,0,0,0,0,0,0
 tworangetssi5g=@srom
 subband5gver=@srom
 pdgain5g=@srom
@@ -129,9 +134,9 @@ rxgains5gmtrelnabypa2=@srom
 rxgains5ghelnagaina2=@srom
 rxgains5ghtrisoa2=@srom
 rxgains5ghtrelnabypa2=@srom
-maxp2ga2=74
+maxp2ga2=@srom
 maxp5gb4a2=@srom
-pa2ga2=-170,6349,-742
+pa2ga2=@txcal
 pa2g40a2=@srom
 rxgains2gelnagaina2=@srom
 rxgains2gtrisoa2=@srom
