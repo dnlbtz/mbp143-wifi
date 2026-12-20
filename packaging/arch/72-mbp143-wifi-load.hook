@@ -1,0 +1,11 @@
+# Load apple_wifi_power once DKMS (70-dkms-install) has built it.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = mbp143-wifi
+
+[Action]
+Description = Loading apple_wifi_power
+When = PostTransaction
+Exec = /bin/sh -c 'modprobe apple_wifi_power 2>/dev/null || true'

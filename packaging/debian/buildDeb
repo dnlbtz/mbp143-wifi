@@ -20,9 +20,14 @@ install -Dm644 "$src/board/fixed.txt" \
 install -Dm644 "$src/conf/setup.conf" "$root/etc/mbp143-wifi/setup.conf"
 install -Dm644 "$src/conf/mbp143-wifi.conf" "$root/etc/NetworkManager/conf.d/mbp143-wifi.conf"
 install -Dm755 "$src/conf/91-wifi-prefer-5ghz" "$root/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
+# apple_wifi_power, built by DKMS for every installed kernel as mbp143-wifi/<ver>
+dkms=$root/usr/src/$pkg-$ver
+sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$ver\"/" "$src/dkms.conf" | install -Dm644 /dev/stdin "$dkms/dkms.conf"
+install -Dm644 -t "$dkms/apple_wifi_power" "$src/apple_wifi_power/apple_wifi_power.c" "$src/apple_wifi_power/Kbuild"
 doc=$root/usr/share/doc/$pkg
 install -Dm644 "$src/README.md" "$doc/README.md"
-{ echo "mbp143-wifi, except the firmware:"; echo; cat "$src/LICENSE"; echo
+{ echo "mbp143-wifi, except the firmware and apple_wifi_power:"; echo; cat "$src/LICENSE"; echo
+  echo "apple_wifi_power (the kernel module): GPL-2.0, see /usr/share/common-licenses/GPL-2"; echo
   echo "brcmfmac43602-pcie.bin (Broadcom's firmware, from linux-firmware, unmodified):"; echo
   cat "$src/firmware/LICENCE.broadcom_bcm43xx"; } > "$root/copyright"
 install -m644 "$root/copyright" "$doc/copyright"; rm "$root/copyright"
@@ -36,7 +41,7 @@ Package: $pkg
 Version: $ver
 Architecture: all
 Maintainer: Daniel Betz <dnlbtz@gmail.com>
-Depends: python3, kmod, network-manager, iw, linux-firmware-broadcom-wireless | linux-firmware
+Depends: python3, kmod, network-manager, iw, linux-firmware-broadcom-wireless | linux-firmware, dkms, linux-headers-generic | linux-headers
 Conflicts: macbookpro14-3-wifi
 Replaces: macbookpro14-3-wifi
 Provides: macbookpro14-3-wifi
@@ -48,7 +53,8 @@ Description: Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3)
  chip (its factory calibration), and the firmware from linux-firmware's
  with Apple's front-end table for this board. Also a stable per-machine MAC
  address and a NetworkManager dispatcher that moves to 5 GHz when the same
- network is there.
+ network is there. And apple_wifi_power, a kernel module built by DKMS,
+ which keeps the chip over S3 and s2idle.
 CTRL
 # The NetworkManager file was macbookWifiStableMac.conf before 1.2.0. dpkg keeps
 # a conffile that a new version no longer ships unless told to remove it.
@@ -68,14 +74,26 @@ cat > "$root/DEBIAN/postinst" <<POST
 set -e
 $rmOld
 [ "\$1" = configure ] || exit 0
+dkms add -m $pkg -v $ver >/dev/null 2>&1 || true
+for k in /lib/modules/*; do
+  k=\${k##*/}
+  [ -e /lib/modules/\$k/build ] || continue
+  dkms install -m $pkg -v $ver -k \$k ||
+    echo "$pkg: apple_wifi_power for \$k failed, see /var/lib/dkms/$pkg/$ver/build/make.log" >&2
+done
+modprobe apple_wifi_power 2>/dev/null || true
 /usr/sbin/mbp143-wifi-setup install || true
 POST
 cat > "$root/DEBIAN/prerm" <<'PRERM'
 #!/bin/sh
 set -e
+dkms remove -m mbp143-wifi -v VERSION --all >/dev/null 2>&1 || true
 [ "$1" = remove ] || exit 0
+# rmmod, not modprobe -r: dkms remove above has deleted the module's file.
+rmmod apple_wifi_power 2>/dev/null || true
 /usr/sbin/mbp143-wifi-setup remove || true
 PRERM
+sed -i "s/VERSION/$ver/" "$root/DEBIAN/prerm"
 chmod 755 "$root/DEBIAN/preinst" "$root/DEBIAN/postinst" "$root/DEBIAN/prerm" "$root/DEBIAN/postrm"
 
 deb=$out/${pkg}_${ver}_all.deb

@@ -3,13 +3,13 @@
 pkgname=mbp143-wifi
 pkgver=1.2.0
 pkgrel=1
-pkgdesc='Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3): BCM43602 board file from the chip, firmware with Apple'"'"'s front-end table'
+pkgdesc='Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3): BCM43602 board file from the chip, firmware with Apple'"'"'s front-end table, the chip kept over S3 and s2idle (DKMS)'
 arch=('any')
 url='https://github.com/dnlbtz/mbp143-wifi'
-license=('MIT' 'LicenseRef-Broadcom-bcm43xx')
+license=('MIT' 'GPL-2.0-only' 'LicenseRef-Broadcom-bcm43xx')
 # linux-firmware-broadcom: the fallback runs on its own image when the chip
 # cannot be read.
-depends=('python' 'kmod' 'networkmanager' 'iw' 'linux-firmware-broadcom')
+depends=('python' 'kmod' 'networkmanager' 'iw' 'linux-firmware-broadcom' 'dkms')
 makedepends=('git')
 backup=('etc/mbp143-wifi/setup.conf'
         'etc/NetworkManager/conf.d/mbp143-wifi.conf'
@@ -39,6 +39,11 @@ package() {
   install -Dm644 conf/setup.conf "$pkgdir/etc/mbp143-wifi/setup.conf"
   install -Dm644 conf/mbp143-wifi.conf "$pkgdir/etc/NetworkManager/conf.d/mbp143-wifi.conf"
   install -Dm755 conf/91-wifi-prefer-5ghz "$pkgdir/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
+  # apple_wifi_power, built by DKMS (its pacman hooks) as mbp143-wifi/<pkgver>
+  local dkms="$pkgdir/usr/src/$pkgname-$pkgver"
+  sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$pkgver\"/" dkms.conf | install -Dm644 /dev/stdin "$dkms/dkms.conf"
+  install -Dm644 -t "$dkms/apple_wifi_power" apple_wifi_power/apple_wifi_power.c apple_wifi_power/Kbuild
+  install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" packaging/arch/72-mbp143-wifi-load.hook
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 firmware/LICENCE.broadcom_bcm43xx "$pkgdir/usr/share/licenses/$pkgname/LICENCE.broadcom_bcm43xx"

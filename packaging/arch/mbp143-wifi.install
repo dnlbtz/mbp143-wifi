@@ -8,4 +8,7 @@ post_upgrade() {
 
 pre_remove() {
   /usr/bin/mbp143-wifi-setup remove || true
+  # rmmod, not modprobe -r: DKMS's pacman hook has deleted the module's file
+  # before this runs.
+  rmmod apple_wifi_power 2>/dev/null || true
 }

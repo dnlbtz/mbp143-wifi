@@ -14,7 +14,16 @@ networks in the list. The board file brcmfmac looks for on this machine,
 `brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt`, is in no
 distribution.
 
-This package fixes both, on the machine it is installed on:
+And after suspend to idle (s2idle) or suspend to RAM (S3) the chip can
+stay unreachable until the next restart. macOS's driver tells the
+machine's firmware to cut the chip's power when the system sleeps and
+to wait for the chip when it wakes; Linux does not, and the firmware
+then only holds the chip in reset. If the chip does not come back, a
+second fault keeps it away: at the next S3 or s2idle the kernel saves
+its PCI configuration as all ones and writes that back at every wake
+after it.
+
+This package fixes all of it, on the machine it is installed on:
 
 - It reads the factory calibration of the machine's own Wi-Fi chip and
   writes the board file from it.
@@ -26,6 +35,10 @@ This package fixes both, on the machine it is installed on:
   audio plays without dropouts while Wi-Fi is busy on 2.4 GHz.
 - It gives the machine a MAC address of its own, and moves the
   connection to 5 GHz when the same network is there.
+- It keeps the chip over S3 and s2idle: a kernel module,
+  `apple_wifi_power`, tells the firmware what macOS's driver tells it,
+  and keeps a good copy of the chip's PCI configuration in place of one
+  that is all ones.
 
 Sound on the same machine (speakers, headset microphone):
 [mbp143-audio](https://github.com/dnlbtz/mbp143-audio).
@@ -66,7 +79,13 @@ changes nothing on any other machine.
 Tested with: the Arch package on a MacBookPro14,3 under CachyOS (kernel
 7.3); the Ubuntu package's install, upgrade and removal on Ubuntu 26.04,
 and its setup on the same MacBookPro14,3. Not yet installed on a 14,3
-running Ubuntu.
+running Ubuntu. `apple_wifi_power` tested on the same CachyOS machine,
+the charger in, brcmfmac unloaded before each cycle and loaded after
+it: without its firmware call 3 of 3 s2idle cycles lost the chip, with
+it 0 of 8 (2 s2idle cycles with the module, 4 s2idle and 2 S3 cycles
+with the call made by hand); a chip lost on purpose came back with the
+next S3. S3 and s2idle with brcmfmac loaded throughout are not tested
+yet.
 
 ## Install
 
@@ -87,9 +106,10 @@ needed.
     sudo pacman -R mbp143-wifi                           # Arch/CachyOS
     sudo apt remove mbp143-wifi                          # Ubuntu 26.04
 
-The firmware and board file made at install are deleted and the Wi-Fi
-driver is reloaded. From the next start the chip runs on
-linux-firmware's firmware without a board file, as before installing.
+The firmware and board file made at install are deleted,
+`apple_wifi_power` is unloaded and the Wi-Fi driver is reloaded. From
+the next start the chip runs on linux-firmware's firmware without a
+board file, as before installing.
 
 ## Check that it works
 
@@ -99,10 +119,14 @@ linux-firmware's firmware without a board file, as before installing.
     boardtype=0x157
     $ iw dev wlp3s0 link | grep -E 'freq|signal'
 
+    $ journalctl -k -b -o cat | grep apple_wifi_power
+    apple_wifi_power: 0000:03:00.0: true power-off on, config space kept
+
 The first command shows the values read from the chip. If it says "No
 such file", the install could not read the chip and the machine runs on
 the fallback (see Troubleshooting). On 5 GHz near the access point the
-signal should be in the -50s or -60s dBm.
+signal should be in the -50s or -60s dBm. The last one shows the module
+loaded and the chip found.
 
 ## Transmit power
 
@@ -156,6 +180,18 @@ amount.
   30 % or better, a NetworkManager dispatcher reconnects once, at most
   every two minutes
   (`/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz`).
+- `apple_wifi_power.ko`, built by DKMS for every installed kernel, in
+  the kernel's `updates/dkms/`. The kernel loads it at boot on a
+  MacBookPro14,3 only. It calls the Wi-Fi device's firmware method
+  `PDEN` with 1 at load and before every S3, s2idle and hibernation, as
+  macOS's driver does: then the firmware's power-off for the chip's
+  PCIe slot disables the link and cuts the chip's power, and its
+  power-on waits for the chip. It also keeps the last PCI configuration
+  saved from the answering chip and puts it in place of a saved one
+  that is all ones (a chip that did not answer when the system went to
+  sleep); the
+  kernel log then says "saved config space reads 0xffffffff". The
+  firmware method's effect lasts until the next start.
 - The board file starts the firmware in its table for Germany, revision
   2, which allows 80 MHz channels on 5 GHz. On a system set to another
   country brcmfmac switches the firmware to that country's table, as it
@@ -174,6 +210,7 @@ amount.
 | `conf/setup.conf` | settings for the setup | The transmit power. |
 | `conf/mbp143-wifi.conf` | NetworkManager setting | The stable MAC address. |
 | `conf/91-wifi-prefer-5ghz` | NetworkManager dispatcher | The move to 5 GHz. |
+| `apple_wifi_power/apple_wifi_power.c` | kernel module, built by DKMS (`dkms.conf`) | `PDEN(1)` before every S3, s2idle and hibernation; the chip's saved PCI configuration replaced by the last good one when it reads all ones. A device of its own, linked to the chip as its supplier, so the kernel puts it to sleep after the chip's configuration is saved and wakes it before the configuration is written back. |
 
 How the setup reads the chip: with brcmfmac unloaded it maps the chip's
 registers through PCI BAR0, as macOS's driver does, reads the 1024 words
@@ -230,7 +267,8 @@ originally from [kernel bug
 
 ## Licence
 
-MIT, see `LICENSE`, for everything except the firmware.
+MIT, see `LICENSE`, for everything except the firmware and
+`apple_wifi_power`, which is GPL-2.0 as kernel modules are.
 `firmware/brcmfmac43602-pcie.bin` is Broadcom's, from linux-firmware,
 carried unmodified under Broadcom's licence
 (`firmware/LICENCE.broadcom_bcm43xx`). The setup changes it on the
