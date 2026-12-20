@@ -39,7 +39,7 @@ This package fixes all of it, on the machine it is installed on:
 - It gives the Wi-Fi interface a MAC address of the machine's own, the
   same on every network and with every network manager.
 - With NetworkManager it moves the connection to 5 GHz when the same
-  network is there.
+  network is there; iwd does that by itself.
 - It keeps the chip over S3 and s2idle: a kernel module,
   `apple_wifi_power`, tells the firmware what macOS's driver tells it,
   and keeps a good copy of the chip's PCI configuration in place of one
@@ -212,6 +212,21 @@ Versions before 1.3.0 had NetworkManager give the Wi-Fi interface a
 different address on each network. The upgrade keeps the address the
 Wi-Fi interface is connected with at that moment, and uses it on every
 network from then on.
+
+## With iwd
+
+The firmware, the board file with the MAC address, the transmit power,
+the country and `apple_wifi_power` work the same with iwd as with
+NetworkManager: they are for the kernel driver. The move to 5 GHz is a
+NetworkManager dispatcher; iwd does not need it, as it chooses 5 GHz by
+itself when it connects and the same network is there.
+
+No option for brcmfmac is needed. Tested with iwd 3.12 in place of
+NetworkManager on a MacBookPro14,3 under CachyOS (kernel 7.3), with the
+patched firmware and a board file from the machine's chip: iwd connected
+on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
+`feature_disable=0x2010`, the option advised for brcmfmac under iwd, and
+3 without it. S3 and s2idle under iwd are not tested yet.
 
 ## What changes on the machine
 
