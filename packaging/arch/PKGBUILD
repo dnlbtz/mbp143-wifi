@@ -1,7 +1,7 @@
 # Maintainer: Daniel Betz <dnlbtz@gmail.com>
 
 pkgname=mbp143-wifi
-pkgver=1.4.0
+pkgver=1.4.1
 pkgrel=1
 pkgdesc='Wi-Fi for the MacBookPro14,3 and 13,2: BCM43602 board file from the chip, firmware with Apple'"'"'s front-end table, the chip kept over S3 and s2idle (DKMS)'
 arch=('any')
