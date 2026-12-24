@@ -16,7 +16,7 @@ install -Dm644 "$src/board/template.txt" "$share/template.txt"
 install -Dm644 "$src/board/sromTable.json" "$share/sromTable.json"
 install -Dm644 "$src/board/countries.txt" "$share/countries.txt"
 install -Dm755 "$src/setup/mbp143-wifi-setup" "$root/usr/sbin/mbp143-wifi-setup"
-for model in MacBookPro14,3 MacBookPro13,2; do
+for model in MacBookPro14,3 MacBookPro13,3 MacBookPro13,2; do
   install -Dm644 "$src/board/fixed.txt" \
     "$root/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple Inc.-$model.txt"
 done
@@ -52,7 +52,7 @@ Provides: macbookpro14-3-wifi
 Section: kernel
 Priority: optional
 Homepage: https://github.com/dnlbtz/mbp143-wifi
-Description: Wi-Fi for the MacBookPro14,3 and the MacBookPro13,2
+Description: Wi-Fi for the MacBookPro14,3, 13,3 and 13,2
  Builds the BCM43602's board file at install from the machine's own Wi-Fi
  chip (its factory calibration), with the local country and a MAC address
  of the machine's own, and the firmware from linux-firmware's with Apple's

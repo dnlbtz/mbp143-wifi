@@ -1,12 +1,13 @@
-# Board file for the BCM43602 in the MacBookPro14,3 and 13,2, used with
+# Board file for the BCM43602 in the MacBookPro14,3, 13,3 and 13,2, used with
 # linux-firmware's own firmware when mbp143-wifi-setup could not read the
-# machine's Wi-Fi chip. Not tested on a 13,2.
+# machine's Wi-Fi chip. Not tested on a 13,3 or 13,2.
 # From github gist cristianmiranda/6f269797b62076c3414c3baa848dda67 (written for
 # MacBookPro13,3), originally kernel bugzilla 193121 comment 62. Without a board
 # file the chip runs uncalibrated: 2.4 GHz only, weak signal.
 # Lines of that file this firmware never reads or never uses are left out.
-# The macaddr below is Broadcom's default, the same on every 14,3 and 13,2:
-# without the chip's own address there is none to make the machine's from.
+# The macaddr below is Broadcom's default, the same on every 14,3, 13,3 and
+# 13,2: without the chip's own address there is none to make the machine's
+# from.
 # ccode=DE regrev=2: the firmware's own table for Germany, revision 2, which
 # allows 80 MHz on 5 GHz; revision 0, which brcmfmac sets from the system's
 # country, allows 40 MHz at most. On a system set to another country brcmfmac

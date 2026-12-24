@@ -1,19 +1,20 @@
 # mbp143-wifi
 
-Wi-Fi for the 15" MacBook Pro of 2017 (MacBookPro14,3) and the 13"
-MacBook Pro of 2016 with four Thunderbolt 3 ports (MacBookPro13,2) on
-Linux, with packages for Arch/CachyOS and for Ubuntu.
+Wi-Fi on Linux for the 15" MacBook Pro of 2017 (MacBookPro14,3), the
+15" of 2016 (MacBookPro13,3) and the 13" of 2016 with four
+Thunderbolt 3 ports (MacBookPro13,2), with packages for Arch/CachyOS
+and for Ubuntu.
 
 The machine's Wi-Fi chip, a Broadcom BCM43602, runs on Linux with the
 kernel driver brcmfmac and linux-firmware's firmware for the chip. That
 firmware needs a board file: the settings and calibration for the chip
-on this particular board. Linux has none for either model, and
+on this particular board. Linux has none for these models, and
 linux-firmware's firmware lacks the table that drives this board's front
 end (the switches and amplifiers between the chip and its antennas). The
 result is a weak link, or none at all on 2.4 GHz, and often no 5 GHz
 networks in the list. The board file brcmfmac looks for on a 14,3,
 `brcm/brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt`, is in no
-distribution, nor is the 13,2's.
+distribution, nor are the 13,3's and the 13,2's.
 
 And after suspend to idle (s2idle) or suspend to RAM (S3) the chip can
 stay unreachable until the next restart. macOS's driver tells the
@@ -96,23 +97,26 @@ place of 8, at most about 120.
 
 ## Supported hardware
 
-The MacBookPro14,3 (15", 2017, Touch Bar) and the MacBookPro13,2 (13",
-2016, four Thunderbolt 3 ports, Touch Bar):
+The MacBookPro14,3 (15", 2017, Touch Bar), the MacBookPro13,3 (15",
+2016, Touch Bar) and the MacBookPro13,2 (13", 2016, four Thunderbolt 3
+ports, Touch Bar):
 
     $ cat /sys/class/dmi/id/product_name
     MacBookPro14,3
 
 The front-end table and the board file template are for the 14,3's
-board. The 13,2's Wi-Fi board is the same: its chip's SROM gives the
-same board type and revision, flags, front end and power limits. The
-package checks for the model and for the BCM43602 (PCI `14e4:43ba`)
-and changes nothing on any other machine.
+board. The 13,3's and 13,2's Wi-Fi board is the same: their chips'
+SROM gives the same board type and revision, flags, front end and
+power limits. The setup checks for the model and for the BCM43602 (PCI
+`14e4:43ba`) and writes nothing on any other machine.
 
-On a 13,2 the setup writes
-`brcmfmac43602-pcie.Apple Inc.-MacBookPro13,2.txt`. Two parts stay
-with the 14,3, where they were made and tested: `apple_wifi_power`,
-which calls a firmware method not yet checked on a 13,2, and
-`txpower=macos`, which on a 13,2 gives `legal`.
+On a 13,3 or 13,2 the setup writes the board file under that model's
+name, `brcmfmac43602-pcie.Apple Inc.-MacBookPro13,3.txt` or
+`...-MacBookPro13,2.txt`. Two parts stay with the 14,3, where they were
+made and tested: `apple_wifi_power`, which calls a firmware method not
+yet checked on the other two, and `txpower=macos`, which there gives
+`legal`. The hibernation hook and the 200 ms power save act on every
+BCM43602; on a 13,3 and a 13,2 they are not tested.
 
 One 13,2 (Fedora 43, kernel 7.3.6) with the board file and firmware of
 version 1.2.0, the same spot and 2.4 GHz access point, one measurement
@@ -124,20 +128,36 @@ each (link signal, tx rate, ping loss to the gateway):
 | own board file + linux-firmware's firmware | no connection | | |
 | own board file + this firmware | -54 dBm | 130 Mbit/s | 0 % |
 
-The board file and firmware compared byte for byte with what this setup
-writes on that machine; the packages themselves were not installed
-there.
+The 13,2's board file and firmware compared byte for byte with what
+this setup writes on that machine; the packages themselves were not
+installed there.
+
+One 13,3 (Debian 13, kernel 6.12, the .deb of version 1.4.0 with the
+13,3 added), the same spot and access point. "Without" is
+linux-firmware's firmware with a board file for the MacBookPro13,3; both
+with the country set to US again after connecting (the access point
+announces TW). 3 x 8 s of TCP each way, one run each:
+
+| | without | with mbp143-wifi |
+|---|---|---|
+| 2.4 GHz signal in scans, two rounds | -68 / -69 dBm | -45 / -52 dBm |
+| 5 GHz upload, Mbit/s | 63 / 74 / 92 | 75 / 135 / 139 |
+| 5 GHz download, Mbit/s | 139 / 140 / 146 | 148 / 150 / 152 |
+
+The 2.4 GHz signal was measured with the same board file and firmware
+put in place by hand. Removing the package and suspend are not tested on
+a 13,3.
 
 Tested with: the Arch package on a MacBookPro14,3 under CachyOS (kernel
 7.3); the Ubuntu package's install, upgrade and removal on Ubuntu 26.04,
 and its setup on the same MacBookPro14,3. Not yet installed on a 14,3
-running Ubuntu. `apple_wifi_power` tested on the same CachyOS machine,
-the charger in, brcmfmac unloaded before each cycle and loaded after
-it: without its firmware call 3 of 3 s2idle cycles lost the chip, with
-it 0 of 8 (2 s2idle cycles with the module, 4 s2idle and 2 S3 cycles
-with the call made by hand); a chip lost on purpose came back with the
-next S3. S3 and s2idle with brcmfmac loaded throughout are not tested
-yet.
+running Ubuntu. `apple_wifi_power` tested on
+the same CachyOS machine, the charger in, brcmfmac unloaded before each
+cycle and loaded after it: without its firmware call 3 of 3 s2idle
+cycles lost the chip, with it 0 of 8 (2 s2idle cycles with the module,
+4 s2idle and 2 S3 cycles with the call made by hand); a chip lost on
+purpose came back with the next S3. S3 and s2idle with brcmfmac loaded
+throughout are not tested yet.
 
 ## Install
 
@@ -244,7 +264,7 @@ another country, write the board file again:
 
 The board file gives the Wi-Fi interface a MAC address of the machine's
 own, and every network manager uses it, on every network. Without it
-every MacBookPro14,3 and 13,2 would have the same one, Broadcom's
+every MacBookPro14,3, 13,3 and 13,2 would have the same one, Broadcom's
 default `00:90:4c:0d:f4:3e`, and two of them on one network would
 collide.
 
@@ -282,8 +302,8 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
 
 - `/usr/lib/firmware/updates/brcm/` gets two files written at install:
   the firmware `brcmfmac43602-pcie.bin` and the board file
-  `brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt` (`MacBookPro13,2`
-  on a 13,2). The kernel looks
+  `brcmfmac43602-pcie.Apple Inc.-MacBookPro14,3.txt` (the model's own
+  name on a 13,3 or 13,2). The kernel looks
   in `updates/` before linux-firmware's own files, so these two win
   while they are there. Updates of linux-firmware do not touch them.
 - `/var/lib/mbp143-wifi/` keeps what was read from the chip: `srom.bin`,
@@ -292,10 +312,10 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
   and `macaddr`, the Wi-Fi interface's MAC address the board file names,
   which stays when the package is removed.
 - `/usr/lib/firmware/brcm/brcmfmac43602-pcie.Apple
-  Inc.-MacBookPro14,3.txt` and the same file under the 13,2's name are
-  the fallback board file, the MacBookPro13,3's, for when the chip could
-  not be read. It is used with linux-firmware's own firmware; on a 13,2
-  it is not tested yet.
+  Inc.-MacBookPro14,3.txt` and the same file under the 13,3's and the
+  13,2's names are the fallback board file, the MacBookPro13,3's, for
+  when the chip could not be read. It is used with linux-firmware's own
+  firmware; on a 13,3 or 13,2 it is not tested yet.
 - `/etc/mbp143-wifi/setup.conf` holds the transmit power and the
   country.
 - When the Wi-Fi interface connects on 2.4 GHz and the same network is
@@ -379,9 +399,9 @@ for the variables the board file needs.
 
 The line before it says why. Common causes: the Wi-Fi driver could not
 be unloaded (something holds it), or the machine is not a
-MacBookPro14,3 or 13,2. On the fallback the Wi-Fi interface has
-Broadcom's default MAC address, the same on every 14,3 and 13,2. Run the
-setup again by hand when the cause is gone:
+MacBookPro14,3, 13,3 or 13,2. On the fallback the Wi-Fi interface has
+Broadcom's default MAC address, the same on every 14,3, 13,3 and 13,2.
+Run the setup again by hand when the cause is gone:
 
     sudo mbp143-wifi-setup install
 
