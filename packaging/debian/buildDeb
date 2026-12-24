@@ -45,7 +45,7 @@ Package: $pkg
 Version: $ver
 Architecture: all
 Maintainer: Daniel Betz <dnlbtz@gmail.com>
-Depends: python3, kmod, network-manager, iw, linux-firmware-broadcom-wireless | linux-firmware, dkms, linux-headers-generic | linux-headers
+Depends: python3, kmod, network-manager, iw, linux-firmware-broadcom-wireless | linux-firmware | firmware-brcm80211, dkms, linux-headers-generic | linux-headers
 Conflicts: macbookpro14-3-wifi
 Replaces: macbookpro14-3-wifi
 Provides: macbookpro14-3-wifi

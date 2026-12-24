@@ -2,8 +2,8 @@
 
 Wi-Fi on Linux for the 15" MacBook Pro of 2017 (MacBookPro14,3), the
 15" of 2016 (MacBookPro13,3) and the 13" of 2016 with four
-Thunderbolt 3 ports (MacBookPro13,2), with packages for Arch/CachyOS
-and for Ubuntu.
+Thunderbolt 3 ports (MacBookPro13,2), with packages for Arch/CachyOS,
+Ubuntu and Debian.
 
 The machine's Wi-Fi chip, a Broadcom BCM43602, runs on Linux with the
 kernel driver brcmfmac and linux-firmware's firmware for the chip. That
@@ -151,7 +151,8 @@ a 13,3.
 Tested with: the Arch package on a MacBookPro14,3 under CachyOS (kernel
 7.3); the Ubuntu package's install, upgrade and removal on Ubuntu 26.04,
 and its setup on the same MacBookPro14,3. Not yet installed on a 14,3
-running Ubuntu. `apple_wifi_power` tested on
+running Ubuntu. The same package's install and removal in a Debian 13
+container, and its setup on the 13,3 above. `apple_wifi_power` tested on
 the same CachyOS machine, the charger in, brcmfmac unloaded before each
 cycle and loaded after it: without its firmware call 3 of 3 s2idle
 cycles lost the chip, with it 0 of 8 (2 s2idle cycles with the module,
@@ -166,7 +167,10 @@ Download the package from the
 it:
 
     sudo pacman -U mbp143-wifi-*.pkg.tar.zst             # Arch/CachyOS
-    sudo apt install ./mbp143-wifi_*.deb                 # Ubuntu 26.04
+    sudo apt install ./mbp143-wifi_*.deb                 # Ubuntu 26.04, Debian 13
+
+On Debian this needs `non-free-firmware` in the APT sources, for
+`firmware-brcm80211`.
 
 The install reads the Wi-Fi chip, which needs the Wi-Fi driver unloaded:
 the connection drops for about 20 seconds and comes back by itself, with
@@ -426,7 +430,7 @@ The Arch package, in `packaging/arch`:
 
     makepkg
 
-The Ubuntu package (needs `dpkg-deb`):
+The Ubuntu and Debian package (needs `dpkg-deb`):
 
     packaging/debian/buildDeb
 
