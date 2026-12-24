@@ -40,6 +40,8 @@ package() {
   done
   install -Dm644 conf/setup.conf "$pkgdir/etc/mbp143-wifi/setup.conf"
   install -Dm755 conf/91-wifi-prefer-5ghz "$pkgdir/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
+  install -Dm755 udev/power-save "$pkgdir/usr/lib/$pkgname/power-save"
+  install -Dm644 udev/90-mbp143-wifi.rules "$pkgdir/usr/lib/udev/rules.d/90-mbp143-wifi.rules"
   # apple_wifi_power, built by DKMS (its pacman hooks) as mbp143-wifi/<pkgver>
   local dkms="$pkgdir/usr/src/$pkgname-$pkgver"
   sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$pkgver\"/" dkms.conf | install -Dm644 /dev/stdin "$dkms/dkms.conf"

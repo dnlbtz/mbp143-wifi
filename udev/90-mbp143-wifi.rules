@@ -1,0 +1,3 @@
+# mbp143-wifi: the BCM43602's Wi-Fi interface sleeps 200 ms after the last
+# frame instead of the 2000 ms brcmfmac sets (see power-save).
+ACTION=="add", SUBSYSTEM=="net", ENV{DEVTYPE}=="wlan", DRIVERS=="brcmfmac", ATTRS{vendor}=="0x14e4", ATTRS{device}=="0x43ba", RUN+="/usr/lib/mbp143-wifi/power-save %k"

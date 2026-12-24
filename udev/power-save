@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""power-save IFACE [MS]: let the Wi-Fi chip sleep MS milliseconds (default
+200) after the last frame, instead of the 2000 ms brcmfmac sets.
+
+The udev rule 90-mbp143-wifi.rules runs it for the BCM43602's interface each
+time brcmfmac creates it (at boot, after a reload). With power save on, the
+chip's firmware stays awake for this time after every frame it sends or
+receives. brcmfmac sets 2000 ms when it is given no time, and on a home
+network a frame comes more often than that, so the chip never sleeps: about
+1.1 W more while connected and idle on a MacBookPro14,3. The firmware's own
+default is 200 ms.
+
+The time goes through wireless extensions (SIOCSIWPOWER), the kernel's only
+interface for it: nl80211 has none. The kernel keeps it with the interface
+and gives it to brcmfmac again each time the interface comes up.
+"""
+import fcntl, socket, struct, sys
+
+SIOCSIWPOWER = 0x8B2C
+IW_POWER_ON, IW_POWER_TIMEOUT = 0x0000, 0x2000
+
+if len(sys.argv) not in (2, 3):
+    sys.exit(__doc__)
+name, ms = sys.argv[1], int(sys.argv[2]) if len(sys.argv) == 3 else 200
+# struct iwreq: char ifr_name[16], then struct iw_param: __s32 value (µs),
+# __u8 fixed, __u8 disabled, __u16 flags, padded to 16 bytes.
+req = struct.pack('16siBBH4x', name.encode(), ms * 1000, 0, 0, IW_POWER_ON | IW_POWER_TIMEOUT)
+fcntl.ioctl(socket.socket(socket.AF_INET, socket.SOCK_DGRAM), SIOCSIWPOWER, req)

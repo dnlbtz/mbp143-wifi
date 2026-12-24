@@ -41,6 +41,9 @@ This package fixes all of it, on the machine it is installed on:
   same on every network and with every network manager.
 - With NetworkManager it moves the connection to 5 GHz when the same
   network is there; iwd does that by itself.
+- It lets the chip sleep while it is connected and idle: the firmware
+  goes back to sleep 200 ms after the last frame, not after the 2000 ms
+  brcmfmac sets. About 1.1 W less on a MacBookPro14,3.
 - It keeps the chip over S3 and s2idle: a kernel module,
   `apple_wifi_power`, tells the firmware what macOS's driver tells it,
   and keeps a good copy of the chip's PCI configuration in place of one
@@ -72,6 +75,19 @@ and highest of 12 measurements each (2026-12-20).
 "Without" is linux-firmware's firmware with a board file for the
 MacBookPro13,3, the best that existed for this machine before. Signal in
 dBm: closer to 0 is stronger, 10 dB is ten times the power.
+
+Connected and idle, Wi-Fi costs 1.09 to 1.20 W with brcmfmac's
+2000 ms and nothing measurable with 200 ms: the power at the charger
+input minus that of the processor and the Radeon, Wi-Fi connected on
+5 GHz against Wi-Fi blocked, 30 s each (MacBookPro14,3, CachyOS, kernel
+7.3, 2026-12-21). With 2000 ms the firmware never slept, since on that
+network a frame came more often than every 2 seconds; with 200 ms it
+slept 86 to 90 % of the time.
+
+Throughput is the same with 200 ms as with 2000 ms. A frame that
+reaches the chip after more than 200 ms of quiet waits at the access
+point for its next beacon: a ping 1 s apart takes 50 to 70 ms in
+place of 8, at most about 120.
 
 ## Supported hardware
 
@@ -243,8 +259,9 @@ network from then on.
 ## With iwd
 
 The firmware, the board file with the MAC address, the transmit power,
-the country and `apple_wifi_power` work the same with iwd as with
-NetworkManager: they are for the kernel driver. The move to 5 GHz is a
+the country, the 200 ms before the chip sleeps and `apple_wifi_power`
+work the same with iwd as with NetworkManager: they are for the kernel
+driver. The move to 5 GHz is a
 NetworkManager dispatcher; iwd does not need it, as it chooses 5 GHz by
 itself when it connects and the same network is there.
 
@@ -253,7 +270,8 @@ NetworkManager on a MacBookPro14,3 under CachyOS (kernel 7.3), with the
 patched firmware and a board file from the machine's chip: iwd connected
 on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
 `feature_disable=0x2010`, the option advised for brcmfmac under iwd, and
-3 without it. S3 and s2idle under iwd are not tested yet.
+3 without it. S3 and s2idle under iwd are not tested yet, nor the
+200 ms.
 
 ## What changes on the machine
 
@@ -295,6 +313,16 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
   at the revision with the most 80 MHz channels on 5 GHz. When the
   system's country changes later, brcmfmac switches the firmware to the
   new country's table at revision 0, as it does without this package.
+- Each time brcmfmac creates the Wi-Fi interface (at boot, after a
+  reload), a udev rule
+  (`/usr/lib/udev/rules.d/90-mbp143-wifi.rules`) runs
+  `/usr/lib/mbp143-wifi/power-save`, which sets the interface's power
+  save timeout to 200 ms: how long the chip's firmware stays awake
+  after the last frame it sent or received. The kernel keeps it with
+  the interface and gives it to brcmfmac each time the interface comes
+  up. Without it brcmfmac sets 2000 ms; 200 ms is the firmware's own
+  default. The timeout goes through wireless extensions, the kernel's
+  only interface for it.
 
 ## The parts
 
@@ -309,6 +337,8 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
 | `setup/mbp143-wifi-setup` | Python, standard library only | Reads the SROM, writes the board file and the firmware (`install`), deletes them (`remove`), prints the board file it would write (`show`). |
 | `conf/setup.conf` | settings for the setup | The transmit power and the country. |
 | `conf/91-wifi-prefer-5ghz` | NetworkManager dispatcher | The move to 5 GHz. |
+| `udev/90-mbp143-wifi.rules` | udev rule | Runs `power-save` for the BCM43602's Wi-Fi interface each time brcmfmac creates it. |
+| `udev/power-save` | Python, standard library only | Sets the interface's power save timeout, 200 ms unless given another. |
 | `apple_wifi_power/apple_wifi_power.c` | kernel module, built by DKMS (`dkms.conf`) | `PDEN(1)` before every S3, s2idle and hibernation; the chip's saved PCI configuration replaced by the last good one when it reads all ones. A device of its own, linked to the chip as its supplier, so the kernel puts it to sleep after the chip's configuration is saved and wakes it before the configuration is written back. |
 
 How the setup reads the chip: with brcmfmac unloaded it maps the chip's

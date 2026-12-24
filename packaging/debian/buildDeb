@@ -22,6 +22,8 @@ for model in MacBookPro14,3 MacBookPro13,2; do
 done
 install -Dm644 "$src/conf/setup.conf" "$root/etc/mbp143-wifi/setup.conf"
 install -Dm755 "$src/conf/91-wifi-prefer-5ghz" "$root/etc/NetworkManager/dispatcher.d/91-wifi-prefer-5ghz"
+install -Dm755 "$src/udev/power-save" "$root/usr/lib/$pkg/power-save"
+install -Dm644 "$src/udev/90-mbp143-wifi.rules" "$root/usr/lib/udev/rules.d/90-mbp143-wifi.rules"
 # apple_wifi_power, built by DKMS for every installed kernel as mbp143-wifi/<ver>
 dkms=$root/usr/src/$pkg-$ver
 sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$ver\"/" "$src/dkms.conf" | install -Dm644 /dev/stdin "$dkms/dkms.conf"
@@ -55,7 +57,9 @@ Description: Wi-Fi for the MacBookPro14,3 and the MacBookPro13,2
  of the machine's own, and the firmware from linux-firmware's with Apple's
  front-end table for this board. Also a NetworkManager dispatcher that
  moves to 5 GHz when the same network is there, and apple_wifi_power, a
- kernel module built by DKMS, which keeps the chip over S3 and s2idle.
+ kernel module built by DKMS, which keeps the chip over S3 and s2idle,
+ and a udev rule that lets the chip sleep 200 ms after the last frame
+ instead of brcmfmac's 2000 ms, about 1.1 W less while connected and idle.
 CTRL
 # The NetworkManager file for the MAC address was macbookWifiStableMac.conf
 # before 1.2.0 and mbp143-wifi.conf until 1.3.0, which puts the address into

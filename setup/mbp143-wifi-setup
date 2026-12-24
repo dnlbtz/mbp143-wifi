@@ -593,6 +593,10 @@ def install():
         if shutil.which('nmcli'):
             subprocess.run(['nmcli', 'general', 'reload', 'conf'], check=False,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # The package's udev rule (90-mbp143-wifi.rules) is new at the first
+        # install: have udev read it before brcmfmac creates the interface.
+        if shutil.which('udevadm'):
+            subprocess.run(['udevadm', 'control', '--reload'], check=False)
         load()
 
 
