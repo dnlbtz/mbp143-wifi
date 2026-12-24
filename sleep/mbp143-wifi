@@ -1,0 +1,93 @@
+#!/bin/sh
+# mbp143-wifi: brcmfmac unloaded before a hibernation and loaded after it.
+#
+# systemd-sleep runs this with $1 pre or post and SYSTEMD_SLEEP_ACTION
+# suspend, hibernate, hybrid-sleep or suspend-after-failed-hibernate.
+#
+# With brcmfmac loaded, a hibernated MacBookPro14,3 does not come back: the
+# image is written, the restore starts, and about a minute later the machine
+# boots afresh and the session is lost (Linux 7.4). brcmfmac's restore reads
+# the chip's interrupt mask without pointing its register window at the
+# chip's PCIe core; over a hibernation the window keeps the core brcmfmac
+# selected last, the read gives all ones, and brcmfmac takes the chip for
+# running and hangs on it. With brcmfmac unloaded it restores. So before a
+# hibernation (hibernate, hybrid-sleep) brcmfmac is unloaded, and after it,
+# also after one that failed, loaded again.
+# NetworkManager and iwd connect the new Wi-Fi interface by themselves.
+#
+# A brcmfmac that is loaded but not on the chip (a load that failed, the
+# chip's firmware not coming up) is unloaded before a hibernation as well,
+# and loaded fresh after it.
+#
+# Suspend to RAM (S3) and s2idle are left alone: apple_wifi_power keeps the
+# chip over them with brcmfmac loaded.
+#
+# Nothing is done while another driver is on the chip.
+
+STATE=/run/mbp143-wifi-sleep
+
+# the BCM43602's PCI device (14e4:43ba)
+chip() {
+    for d in /sys/bus/pci/devices/*; do
+        [ "$(cat "$d/vendor")" = 0x14e4 ] && [ "$(cat "$d/device")" = 0x43ba ] &&
+            { echo "$d"; return 0; }
+    done
+    return 1
+}
+DEV=$(chip) || exit 0
+
+# the driver on the chip, empty when none is
+driver() { [ -e "$DEV/driver" ] && basename "$(readlink "$DEV/driver")"; }
+# brcmfmac loaded but not on the chip: a load that failed
+failed() { [ -d /sys/module/brcmfmac ] && [ -z "$(driver)" ]; }
+iface() { ls "$DEV/net" 2>/dev/null; }
+
+unload() {
+    # brcmfmac loads brcmfmac_wcc once its firmware is up, and is busy while
+    # it does: right after a load or a resume the first try can fail
+    n=5
+    while [ -d /sys/module/brcmfmac ]; do
+        modprobe -r brcmfmac_wcc brcmfmac 2>/dev/null ||
+            modprobe -r brcmfmac 2>/dev/null
+        [ -d /sys/module/brcmfmac ] || break
+        n=$((n - 1))
+        [ $n -eq 0 ] && { echo "mbp143-wifi: brcmfmac busy, not unloaded"; return 1; }
+        sleep 2
+    done
+    echo "mbp143-wifi: brcmfmac unloaded"
+}
+
+pre() {
+    if [ "$(driver)" = brcmfmac ]; then :
+    elif failed; then echo "mbp143-wifi: brcmfmac loaded but not on the chip"
+    else return 0; fi
+    unload && touch $STATE
+}
+
+post() {
+    [ -e $STATE ] || return 0
+    rm $STATE
+    modprobe brcmfmac || return
+    # Wait until the chip has its network interface (about 4 s), so that a
+    # sleep right after does not meet brcmfmac still loading the firmware;
+    # brcmfmac lets go of the chip when the firmware does not come up.
+    n=30
+    while [ $n -gt 0 ] && [ -n "$(driver)" ] && [ -z "$(iface)" ]; do
+        sleep 0.5; n=$((n - 1))
+    done
+    if [ -n "$(iface)" ]; then echo "mbp143-wifi: brcmfmac loaded, $(iface) up"
+    elif [ -n "$(driver)" ]; then echo "mbp143-wifi: brcmfmac loaded, the chip not up after 15 s"
+    else echo "mbp143-wifi: brcmfmac loaded, the chip failed to come up"; fi
+}
+
+case "$1" in
+    pre)
+        case "${SYSTEMD_SLEEP_ACTION:-$2}" in
+            hibernate|hybrid-sleep) pre ;;
+        esac
+        ;;
+    # after every sleep, so a hibernation that failed before its own post
+    # (suspend-after-failed-hibernate follows) still gets brcmfmac back
+    post) post ;;
+esac
+exit 0

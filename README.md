@@ -22,7 +22,10 @@ to wait for the chip when it wakes; Linux does not, and the firmware
 then only holds the chip in reset. If the chip does not come back, a
 second fault keeps it away: at the next S3 or s2idle the kernel saves
 its PCI configuration as all ones and writes that back at every wake
-after it.
+after it. A hibernation with brcmfmac loaded does not come back at all:
+the restore starts, brcmfmac takes the chip for still running and
+hangs on it, and about a minute later the machine starts afresh and
+the session is lost.
 
 This package fixes all of it, on the machine it is installed on:
 
@@ -48,6 +51,8 @@ This package fixes all of it, on the machine it is installed on:
   `apple_wifi_power`, tells the firmware what macOS's driver tells it,
   and keeps a good copy of the chip's PCI configuration in place of one
   that is all ones.
+- It lets a hibernation come back: brcmfmac is unloaded before it and
+  loaded again after it.
 
 Sound on the same machine (speakers, headset microphone):
 [mbp143-audio](https://github.com/dnlbtz/mbp143-audio).
@@ -323,6 +328,25 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
   up. Without it brcmfmac sets 2000 ms; 200 ms is the firmware's own
   default. The timeout goes through wireless extensions, the kernel's
   only interface for it.
+- Over a hibernation the chip keeps the part of itself that brcmfmac
+  last pointed its register window at, while its firmware is gone.
+  brcmfmac's restore reads the chip's interrupt mask through that
+  window without pointing it at the chip's PCIe core first, reads all
+  ones, takes the chip for running and hangs on its first access to
+  the chip's memory. Until brcmfmac is fixed, before a hibernation,
+  also the one in hybrid sleep and in suspend then hibernate, a
+  systemd sleep hook
+  (`/usr/lib/systemd/system-sleep/mbp143-wifi`) unloads brcmfmac, and
+  after it loads brcmfmac again and waits until the Wi-Fi interface is
+  there. NetworkManager and iwd connect the new interface by
+  themselves. A brcmfmac that is loaded but not on the chip (a load
+  that failed) is unloaded too and loaded fresh after the hibernation.
+  S3 and s2idle are left alone, and nothing is done while another
+  driver is on the chip. Its messages are in the journal
+  (`journalctl -t systemd-sleep`). Tested on a MacBookPro14,3 under
+  CachyOS (kernel 7.4): with brcmfmac loaded 3 of 3 hibernations did
+  not come back; with the hook 3 of 3 did, Wi-Fi connected 5 to 6
+  seconds after the restore.
 
 ## The parts
 
@@ -339,6 +363,7 @@ on 5 GHz within 2 seconds in each of 6 loads of brcmfmac, 3 with
 | `conf/91-wifi-prefer-5ghz` | NetworkManager dispatcher | The move to 5 GHz. |
 | `udev/90-mbp143-wifi.rules` | udev rule | Runs `power-save` for the BCM43602's Wi-Fi interface each time brcmfmac creates it. |
 | `udev/power-save` | Python, standard library only | Sets the interface's power save timeout, 200 ms unless given another. |
+| `sleep/mbp143-wifi` | systemd sleep hook, POSIX shell | Unloads brcmfmac before a hibernation, retrying for 10 s while the module is busy; loads it after and waits up to 15 s for the Wi-Fi interface. |
 | `apple_wifi_power/apple_wifi_power.c` | kernel module, built by DKMS (`dkms.conf`) | `PDEN(1)` before every S3, s2idle and hibernation; the chip's saved PCI configuration replaced by the last good one when it reads all ones. A device of its own, linked to the chip as its supplier, so the kernel puts it to sleep after the chip's configuration is saved and wakes it before the configuration is written back. |
 
 How the setup reads the chip: with brcmfmac unloaded it maps the chip's
