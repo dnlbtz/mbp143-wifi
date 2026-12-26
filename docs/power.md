@@ -34,15 +34,15 @@ and three antennas.
 
 For an EIRP entry the firmware aims at
 
-    entry - antenna gain - 1.5 dB
+    entry - antenna gain - txpwrbckof
 
 per chain, with the antenna gain taken from the board file (`agbg0`
 to `agbg2` for 2.4 GHz, `aga0` to `aga2` for 5 GHz, the largest of the
-three). The 1.5 dB are the firmware's default for the board file
-variable `txpwrbckof` (6, in quarter dB), which the package does not
-set; macOS's driver has the same default. They were measured on both
-bands, with Broadcom's tables and the rewritten ones alike. A conducted
-entry is not reduced by the antenna gain.
+three). `txpwrbckof` is a variable of the board file, in quarter dB.
+Without it the firmware takes 6, 1.5 dB, as macOS's driver does. The
+setup writes 0 in the rewritten countries, and 6 for `txpower=macos`
+and in the other countries. A conducted entry is not reduced by the
+antenna gain.
 
 With two chains each sends 3 dB less than one would, with three 4.75 dB
 less, so that the chains together give the entry. The firmware rounds to
@@ -52,8 +52,8 @@ limit through that: only the firmware's targets were read, the power the
 antennas send was not measured.
 
 Above that, the chip's own limits from its factory data apply, less
-the same 1.5 dB: 20 dBm less 1.5, 18.50 dBm per chain, on 2.4 GHz
-(computed, not measured), 18 less 1.5, 16.50 dBm, on 5 GHz.
+`txpwrbckof` too: on a MacBookPro14,3 20 dBm per chain on 2.4 GHz and
+18 on 5 GHz.
 
 Below 7.25 dBm per chain the firmware gives a rate no power at all: the
 channel can be joined, but no power is set for it. The EU's 25 mW
@@ -66,26 +66,42 @@ exceeds the limit.
 
 In the 153 countries whose table the setup rewrites (`countries.md`),
 the table holds the regulation's limits as EIRP. For `txpower=legal`
-the board file gets the chip's own antenna gains less 1.5 dB: the
-firmware then aims at the limit less the real antenna gain, which is
-the limit. On a MacBookPro14,3 the chip says 5.5 and 7.25 dB, and the
-board file gets 4.0 and 5.75 dB.
+the board file gets the chip's own antenna gains, on a MacBookPro14,3
+5.5 and 7.25 dB, and `txpwrbckof=0`: the firmware then aims at the limit
+less the real antenna gain, so what leaves the antennas is the limit.
 
-Measured (MacBookPro14,3, CachyOS, kernel 7.4, the firmware's own
-targets): in Germany on channel 1, 14.50 dBm on one chain, 10.00 on each
-of three; with 5.5 dBi about 20 dBm EIRP, the limit there. On channel
-120 at 80 MHz 16.50 dBm per chain, the chip's maximum, where the limit
-(30 dBm EIRP) would allow more; Broadcom's revision 2 for Germany gave
-13.25, and the link rate went from 1053 to 1170 Mbit/s.
+Measured (MacBookPro14,3, CachyOS, kernels 7.3 and 7.4, the firmware's
+own targets): in Germany on channel 1, 14.50 dBm on one chain, 10.00 on
+each of three; with 5.5 dBi about 20 dBm EIRP, the limit there. On
+channel 120 at 80 MHz 18.00 dBm per chain, the chip's maximum, 30.0 dBm
+EIRP with three chains, the limit there; 16.50 with the firmware's own
+`txpwrbckof`. The power control of all three chains follows. With the
+access point at -39 dBm, on a busy channel, the 1.5 dB changed neither
+the upload nor the retries (16 uploads of 3 s in turn). At -70 dBm they
+gave about 1 % more upload, 409.6 against 404.4 Mbit/s (28 uploads of
+3 s in turn). Broadcom's revision 2 for Germany gave 13.25 dBm per chain
+on channel 120.
 
-The channels next to the band edges, measured the same way with a USB
-Wi-Fi adapter as access point on each channel (Taiwan's table; the US
-and Colombia share its 5 GHz edges): on 2.4 GHz channels 11, 12 and 13
-16.50, 13.50 and 9.50 dBm per chain, as the table gives; on 5 GHz
-channel 149 14.75, 151 at 40 MHz 13.25 and 38 at 40 MHz 14.25, exactly
-as written, and on 42 and 155 at 80 MHz 13.50 and 13.75, as written but
-for the rounding to half a dB. The channels with radar detection (52 to
-144) were not measured: the adapter cannot act as access point there.
+The same with the board file and firmware the setup writes for each
+country, dBm on one chain at 20 MHz, 5.5 dBi on 2.4 GHz and 7.25 dBi on
+5 GHz:
+
+| | channel 11 | channel 40 | channel 149 |
+|---|---|---|---|
+| Germany | 14.50 | 15.75 | 7.25 |
+| Taiwan, the US | 16.50 | 18.00 | 14.75 |
+| Colombia | 20.00 | 18.00 | 14.75 |
+
+The channels next to the band edges, measured with the firmware's own
+`txpwrbckof` and the gains 1.5 dB lower, which gives the same targets
+below 16.50 dBm, with a USB Wi-Fi adapter as access point on each
+channel (Taiwan's table; the US and Colombia share its 5 GHz edges): on
+2.4 GHz channels 11, 12 and 13 16.50, 13.50 and 9.50 dBm per chain, as
+the table gives; on 5 GHz channel 149 14.75, 151 at 40 MHz 13.25 and 38
+at 40 MHz 14.25, exactly as written, and on 42 and 155 at 80 MHz 13.50
+and 13.75, as written but for the rounding to half a dB. The channels
+with radar detection (52 to 144) were not measured: the adapter cannot
+act as access point there.
 
 ## txpower
 

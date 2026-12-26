@@ -268,10 +268,10 @@ CHAINS_GAIN = 10 * math.log10(3) - 4.5      # dB: a frame goes out on all three
 # the gain (on 5 GHz at 80 MHz; 1 dB less at 20 MHz); macOS's power, dBm EIRP.
 BANDS = {'ag': (5.5, 17.5, 18.8), 'aa': (7.25, 20.5, 19.5)}
 LEGAL = 20.0                        # dBm EIRP
-FW_MARGIN = 6                       # quarter dB: the firmware aims 1.5 dB below
-                                    # its table less the antenna gain, on both
-                                    # bands, Broadcom's table and a rewritten
-                                    # one alike (txpwrmax on a MacBookPro14,3)
+FW_MARGIN = 6                       # quarter dB: the firmware's default for
+                                    # txpwrbckof, how far it aims below its table
+                                    # less the antenna gain and below the chip's
+                                    # own maximum; macOS's driver has the same
 CHANNELS_2G = ['7']
 CHANNELS_5G = [['36'], ['52', '64'], ['100', '120'], ['120', '140'], ['149', '157', '165']]
                                     # up to 5250, 5500, 5600, 5745 MHz, and above
@@ -387,18 +387,26 @@ def gain_quarters(value):
     return (whole - 64 if whole & 0x20 else whole) * 4 + (value >> 6 & 3)
 
 
+def backoff(rewritten):
+    """txpwrbckof, in quarter dB: 0 in a country whose table clmPatch.txt
+    rewrote, so that the chip reaches its own maximum where the limit allows
+    it; the firmware's default for txpower=macos, as macOS has it, and with
+    Broadcom's tables."""
+    return 0 if rewritten and configured() != 'macos' else FW_MARGIN
+
+
 def antenna_gain(name, chip, rewritten):
     """agbg0 to agbg2 or aga0 to aga2 for the configured limit, to the nearest
     quarter dB. The firmware subtracts this gain from its table's EIRP limits.
 
     In a country whose table clmPatch.txt rewrote, the table holds the
-    regulation's limits: legal is the chip's own antenna gain less the 1.5 dB
-    the firmware takes off by itself, so its targets meet the limits, and a
+    regulation's limits: legal is the chip's own antenna gain less what
+    txpwrbckof takes off, so the firmware's targets meet the limits, and a
     lower power adds the difference to 20 dBm. Elsewhere the gain is set so
     that Germany's revision of Broadcom's table gives the configured power."""
     antenna, table, macos = BANDS['ag' if name.startswith('agbg') else 'aa']
     if rewritten:
-        quarters = (gain_quarters(int(chip[name], 0)) - FW_MARGIN
+        quarters = (gain_quarters(int(chip[name], 0)) - backoff(rewritten)
                     + round((LEGAL - tx_power(macos)) * 4))
     else:
         quarters = round((table - (tx_power(macos) - CHAINS_GAIN - antenna)) * 4)
@@ -557,6 +565,8 @@ def board_file(chip, where, mac):
         elif line.endswith('=@txcal'):
             name = line[:-len('=@txcal')]
             line = f'{name}={pa_params(chip, name)}'
+        elif line == 'txpwrbckof=@txpower':
+            line = f'txpwrbckof={backoff(ours)}'
         elif line.endswith('=@txpower'):
             name = line[:-len('=@txpower')]
             if name not in chip:

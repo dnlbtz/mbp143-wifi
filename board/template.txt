@@ -28,6 +28,8 @@
 #   5 GHz, from which the firmware computes its power limit. Set so that the
 #   three antennas together stay at the power chosen in
 #   /etc/mbp143-wifi/setup.conf.
+# - txpwrbckof: "@txpower", how far below its limits the firmware aims, in
+#   quarter dB. Its default is 6; with 0 the chip reaches its own maximum.
 # - rssicorrnorm_c0, rssicorrnorm_c1: the chip's own make the reported
 #   signal 8 to 12 dB wrong with this firmware.
 # - btc_mode, btc_params82: how Wi-Fi shares the 2.4 GHz air with Bluetooth.
@@ -70,6 +72,7 @@ txchain=@srom
 aa2g=@srom
 aa5g=@srom
 femctrl=@srom
+txpwrbckof=@txpower
 agbg0=@txpower
 agbg1=@txpower
 agbg2=@txpower
