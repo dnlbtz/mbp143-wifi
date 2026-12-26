@@ -64,11 +64,12 @@ exceeds the limit.
 
 ## What the setup writes
 
-In the 153 countries whose table the setup rewrites (`countries.md`),
-the table holds the regulation's limits as EIRP. For `txpower=legal`
-the board file gets the chip's own antenna gains, on a MacBookPro14,3
-5.5 and 7.25 dB, and `txpwrbckof=0`: the firmware then aims at the limit
-less the real antenna gain, so what leaves the antennas is the limit.
+In the 155 countries whose table the setup rewrites (`countries.md`),
+the table holds the regulation's limits as EIRP (Ethiopia's and Malawi's
+Germany's limits). For `txpower=legal` the board file gets the chip's
+own antenna gains, on a MacBookPro14,3 5.5 and 7.25 dB, and
+`txpwrbckof=0`: the firmware then aims at the limit less the real
+antenna gain, so what leaves the antennas is the limit.
 
 Measured (MacBookPro14,3, CachyOS, kernels 7.3 and 7.4, the firmware's
 own targets): in Germany on channel 1, 14.50 dBm on one chain, 10.00 on
@@ -91,6 +92,7 @@ country, dBm on one chain at 20 MHz, 5.5 dBi on 2.4 GHz and 7.25 dBi on
 | Germany | 14.50 | 15.75 | 7.25 |
 | Taiwan, the US | 16.50 | 18.00 | 14.75 |
 | Colombia | 20.00 | 18.00 | 14.75 |
+| Andorra, one of the 30 countries at 22 dBm below | 14.25 | 13.50 | |
 
 The channels next to the band edges, measured with the firmware's own
 `txpwrbckof` and the gains 1.5 dB lower, which gives the same targets
@@ -132,13 +134,23 @@ gives:
 
 | value | 2.4 GHz | 5 GHz |
 |---|---|---|
-| `legal` | 20 dBm | 20 dBm |
+| `legal` | 20 dBm | 20 dBm, 22 in 30 countries |
 | `macos` | 18.8 dBm | 19.5 dBm |
 | a number from 15 to 20 | that many dBm | that many dBm |
 
 EIRP, all three antennas together. With another country's table that
 allows more or less than Germany's, the power moves by the same
 amount.
+
+The 30 countries are AD, AF, BI, BJ, CD, CF, CG, CI, CM, EH, FK, GA, GM,
+GN, GQ, GW, IO, KG, KM, MG, ML, MS, NR, SL, SM, ST, TC, TD, TJ and TM.
+Broadcom's table names 23 dBm as their limit on channels 36 to 64 and
+holds 22. No regulation with a limit was found for them. Of about 90
+other countries outside the EU whose regulation was read, 3 or 4,
+depending on the channels, allow less than 22 dBm there: 20. In the
+remaining 53 the table allows channels 149 to 165, where many countries
+allow only 14 dBm, or gives conducted power, or both; they stay at
+20 dBm.
 
 After a change, write the board file again; the Wi-Fi connection drops
 for about 20 seconds:

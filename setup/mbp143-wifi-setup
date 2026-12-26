@@ -52,7 +52,7 @@ CONF = os.environ.get('MBP143_WIFI_CONF', '/etc/mbp143-wifi/setup.conf')
 STOCK_SHA = 'bf4cfc23ee952a3d82ef33a0f5f87853201c98f1bed034876a910f354f37862d'
 # The firmware after each change list, in the order the setup applies them.
 PATCHES = (('femPatch.txt', 'b34c409d5cec3c9c3b233db044dc852f796ea7b9371199568a5db17695ecd40b'),
-           ('clmPatch.txt', '95a9409432d78571d51a4f117607948031d698c6e447d02b96466380fe0349bc'))
+           ('clmPatch.txt', 'd0334d54a392297dcf09c6f532e5b9b454b3baf8f2d9f5368f7d4d42dfb47c46'))
 MODULES = ('brcmfmac_wcc', 'brcmfmac')
 
 
@@ -395,7 +395,7 @@ def backoff(rewritten):
     return 0 if rewritten and configured() != 'macos' else FW_MARGIN
 
 
-def antenna_gain(name, chip, rewritten):
+def antenna_gain(name, chip, rewritten, legal5g):
     """agbg0 to agbg2 or aga0 to aga2 for the configured limit, to the nearest
     quarter dB. The firmware subtracts this gain from its table's EIRP limits.
 
@@ -403,13 +403,17 @@ def antenna_gain(name, chip, rewritten):
     regulation's limits: legal is the chip's own antenna gain less what
     txpwrbckof takes off, so the firmware's targets meet the limits, and a
     lower power adds the difference to 20 dBm. Elsewhere the gain is set so
-    that Germany's revision of Broadcom's table gives the configured power."""
+    that Germany's revision of Broadcom's table gives the configured power;
+    for legal on 5 GHz that is legal5g, from countries.txt."""
     antenna, table, macos = BANDS['ag' if name.startswith('agbg') else 'aa']
     if rewritten:
         quarters = (gain_quarters(int(chip[name], 0)) - backoff(rewritten)
                     + round((LEGAL - tx_power(macos)) * 4))
     else:
-        quarters = round((table - (tx_power(macos) - CHAINS_GAIN - antenna)) * 4)
+        power = tx_power(macos)
+        if configured() == 'legal' and name.startswith('aga'):
+            power = legal5g
+        quarters = round((table - (power - CHAINS_GAIN - antenna)) * 4)
     return quarters >> 2 & 0x3f | (quarters & 3) << 6
 
 
@@ -455,13 +459,13 @@ def system_country():
 
 
 def revisions():
-    """countries.txt: per country the revision and its number of 80 MHz
-    channels on 5 GHz."""
+    """countries.txt: per country the revision, its number of 80 MHz channels
+    on 5 GHz and the power there for txpower=legal, in dBm EIRP."""
     out = {}
     for line in open(f'{SHARE}/countries.txt'):
         line = line.partition('#')[0].split()
-        if len(line) == 3:
-            out[line[0]] = int(line[1]), int(line[2])
+        if len(line) in (3, 4):
+            out[line[0]] = int(line[1]), int(line[2]), float(line[3]) if line[3:] else LEGAL
     return out
 
 
@@ -488,7 +492,7 @@ def country(system=None):
             say(f'the firmware has no table for {system[0]} ({system[1]}); using {DEFAULT_COUNTRY[1]}')
     if cc is None:
         cc, where = DEFAULT_COUNTRY[0], 'the default'
-    rev, wide = table[cc]
+    rev, wide, _ = table[cc]
     say(f'country {cc} ({where}), the firmware\'s table revision {rev}'
         + ('' if wide else ', which has no 80 MHz channels'))
     return cc, rev
@@ -571,7 +575,7 @@ def board_file(chip, where, mac):
             name = line[:-len('=@txpower')]
             if name not in chip:
                 raise Skip(f'the chip has no value for {name}')
-            line = f'{name}={antenna_gain(name, chip, ours)}'
+            line = f'{name}={antenna_gain(name, chip, ours, revisions()[where[0]][2])}'
         elif line == 'macaddr=@mac':
             line = f'macaddr={mac}'
         elif line == 'ccode=@country':

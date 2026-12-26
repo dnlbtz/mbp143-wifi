@@ -92,11 +92,18 @@ Mozambique, Myanmar, Panama, Russia, Rwanda, Samoa, South Korea,
 Suriname, Thailand and Uzbekistan were set and have the channels of
 their tables. The power: `power.md`.
 
+## Ethiopia and Malawi
+
+No limit was found for Ethiopia (ET) and Malawi (MW). Broadcom's tables
+for them send up to 27.8 dBm EIRP on 5 GHz and name 23 as the limit. The
+setup rewrites their revision 0 with Germany's limits instead.
+
 ## The other countries
 
-For the other countries the setup writes the revision of Broadcom's
-table with the most 80 MHz channels on 5 GHz, read from the firmware on
-a MacBookPro14,3 (`board/countries.txt`, which says how). On 5 GHz an
+For the other countries no regulation that gives all the power limits
+was found. For them the setup writes the revision of Broadcom's table
+with the most 80 MHz channels on 5 GHz, read from the firmware on a
+MacBookPro14,3 (`board/countries.txt`, which says how). On 5 GHz an
 80 MHz channel moved 1.6 to 1.7 times as much as the 40 MHz that
 Broadcom's revision 0 for Germany allows (median upload 249 against
 145 Mbit/s, download 265 against 166, same machine and access point).
@@ -104,9 +111,9 @@ Broadcom's revision 0 for Germany allows (median upload 249 against
 ## When the country changes
 
 When the system's country changes later, brcmfmac moves the firmware to
-the new country at revision 0. For the countries above that is the
-rewritten table. For the other 85 it is Broadcom's revision 0, which in
-35 of them has no 80 MHz channels; a change back does the same. A
+the new country at revision 0. For the 155 rewritten countries that is
+the rewritten table. For the other 83 it is Broadcom's revision 0, which
+in 33 of them has no 80 MHz channels; a change back does the same. A
 restart in the board file's country brings its revision back. After
 moving to another country, write the board file again:
 

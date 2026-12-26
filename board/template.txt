@@ -13,7 +13,7 @@
 #   /etc/mbp143-wifi/setup.conf, else the country the system is set to, else
 #   Germany; the revision from countries.txt, the one with the most 80 MHz
 #   channels on 5 GHz. brcmfmac moves the firmware to the country the system
-#   learns later, at revision 0, which in 35 of the 85 countries the setup
+#   learns later, at revision 0, which in 33 of the 83 countries the setup
 #   does not rewrite has no 80 MHz channels; it leaves the
 #   revision alone when the country stays the same.
 # - boardflags3: the firmware does not start with the chip's own value.
