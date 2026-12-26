@@ -34,11 +34,15 @@ This package fixes all of it, on the machine it is installed on:
   writes the board file from it.
 - It writes a firmware: linux-firmware's, with Apple's front-end table
   for this board and the chip setup macOS does for it.
+- In 153 countries and territories it gives the firmware the channels
+  and power the country's regulation allows, in place of Broadcom's
+  tables. `docs/countries.md` lists them; how each value was found is in
+  `docs/countries/`.
 - It keeps the transmit power at the legal limit, or at a
   lower one you choose.
-- It starts the chip in the firmware's table for the local country,
-  in the revision of that table with the most 80 MHz channels on
-  5 GHz.
+- It starts the chip in the firmware's table for the local country:
+  revision 0 in those countries, elsewhere the revision of that
+  table with the most 80 MHz channels on 5 GHz.
 - It sets how Wi-Fi shares the 2.4 GHz band with Bluetooth, so Bluetooth
   audio plays without dropouts while Wi-Fi is busy on 2.4 GHz.
 - It gives the Wi-Fi interface a MAC address of the machine's own, the
@@ -62,9 +66,9 @@ Sound on the same machine (speakers, headset microphone):
 
 The same MacBookPro14,3, the same spot, the same access point, measured
 against a computer on the wired network, with the transmit power at
-the legal limit (`txpower=legal`, the default). Two runs, in which
-without and with took turns twice each; at each load 3 x 10 s of TCP
-each way. Mbit/s:
+20 dBm, what `txpower=legal` gave up to version 1.5.0. Two runs, in
+which without and with took turns twice each; at each load 3 x 10 s of
+TCP each way. Mbit/s:
 
 | | without | with mbp143-wifi |
 |---|---|---|
@@ -166,65 +170,33 @@ the fallback (see Troubleshooting). On 5 GHz near the access point the
 signal should be in the -50s or -60s dBm. The last one shows the module
 loaded and the chip found.
 
-## Transmit power
+## Settings
 
-The limit is in `/etc/mbp143-wifi/setup.conf`:
+`/etc/mbp143-wifi/setup.conf` holds two settings. After a change,
+write the board file again; the Wi-Fi connection drops for about 20
+seconds:
+
+    sudo mbp143-wifi-setup install
+
+The transmit power, `legal` by default: each channel at its country's
+limit, as far as the chip reaches. A number from 15 to 20 puts every
+channel 20 minus that many dB below its limit; `macos` is what macOS
+sends with (`docs/power.md`):
 
     txpower=legal
 
-| value | 2.4 GHz | 5 GHz |
-|---|---|---|
-| `legal` | 20 dBm | 20 dBm |
-| `macos`, what macOS sends with on the 14,3 | 18.8 dBm | 19.5 dBm |
-| a number from 15 to 20 | that many dBm | that many dBm |
-
-The power is that of all three antennas together, with their gain
-(EIRP). 20 dBm is the limit in Europe on 2.4 GHz and on channels 52 to
-140. Channels 36 to 48 allow 23 dBm, but the firmware has one setting
-for all of 5 GHz.
-
-After a change, write the board file again; the Wi-Fi connection drops
-for about 20 seconds:
-
-    sudo mbp143-wifi-setup install
-
-The values hold with the firmware's table for Germany (DE). With another
-country's table that allows more or less, the power moves by the same
-amount.
-
-## Country
-
-The firmware has a table of channels and power limits for each
-country, most of them in several revisions. The board file names the
-country and the revision the chip starts in. The setup takes the
-country from `/etc/mbp143-wifi/setup.conf`, as its two-letter code,
-here Colombia (CO):
+The country, as its two-letter code. Without it the setup takes the
+country the system is set to, else Germany (`docs/countries.md`):
 
     country=CO
 
-Without that line it takes the country the system is set to (`iw reg
-get`), which the system usually learns from the access point at the
-first connection; when the system has none, Germany (DE). Of that
-country's revisions it writes the one with the most 80 MHz channels on
-5 GHz (`board/countries.txt`), and says which:
-
-    mbp143-wifi: country CO (iw reg get), the firmware's table revision 6
-
-On 5 GHz an 80 MHz channel moved 1.6 to 1.7 times as much as the 40 MHz
-that revision 0 of the table for Germany (DE) allows (median upload 249
-against 145 Mbit/s, download 265 against 166, same machine and access
-point). For a country the firmware has no table for, the setup writes
-Germany (DE) and says so.
-
-When the system's country changes later, brcmfmac moves the firmware
-to the new country at revision 0, which in 134 of the 234 countries
-has no 80 MHz channels; a change back does the same. A restart in the
-board file's country brings its revision back. After moving to
-another country, write the board file again:
-
-    sudo mbp143-wifi-setup install
-
-## MAC address and iwd
+In 153 countries (`docs/countries.md` lists them) the setup writes each
+channel's limit from the country's regulation; how each value was found
+is in `docs/countries/`. `country=DK/1`, `country=FI/1`,
+`country=GE/1` and `country=NO/1` add Denmark's, Finland's, Georgia's
+and Norway's fixed broadband on channels 149 to 165, only for a machine
+that stays in one place, indoors or outdoors. `country=CZ/1` adds the
+Czech Republic's 30 dBm on these channels, forbidden in some places.
 
 The Wi-Fi interface gets a MAC address of the machine's own, the same
 on every network, kept in `/var/lib/mbp143-wifi/macaddr`
@@ -261,6 +233,16 @@ Bluetooth. On 5 GHz they do not compete.
 
 ## Documentation
 
+- `docs/power.md`: the transmit power: dB, dBm, dBi and EIRP, how the
+  firmware sets the power, what `txpower` does.
+- `docs/countries.md`: the country's table, the 153 countries rewritten
+  from their regulation, the change of country.
+- `docs/countries/`: per country or group the regulation, its
+  sections and links, and how each value in the table follows from it
+  (`EU.md`, `CH.md`, `GB.md`, `IS.md`, `NO.md`, `europeOther.md`,
+  `UA.md`, `US.md`, `TW.md`, `CO.md`, and by region `africa.md`,
+  `americas.md`, `asia.md`, `easternEurope.md`, `middleEast.md`,
+  `oceania.md`).
 - `docs/internals.md`: what changes on the machine, the package's
   parts, how the setup reads the chip, the MAC address.
 - `docs/testing.md`: the tests on the MacBookPro13,2 and 13,3, of the
@@ -277,7 +259,7 @@ The Ubuntu and Debian package (needs `dpkg-deb`):
     packaging/debian/buildDeb
 
 `sudo setup/mbp143-wifi-setup install` works from the repository too,
-with `MBP143_WIFI_SHARE` set to a directory holding the four files the
+with `MBP143_WIFI_SHARE` set to a directory holding the files the
 package puts in `/usr/share/mbp143-wifi`.
 
 ## Credits

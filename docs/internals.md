@@ -40,9 +40,11 @@ address it gives the Wi-Fi interface.
   firmware method's effect lasts until the next start.
 - The board file starts the firmware in the table of the country named
   in `setup.conf`, else the one the system is set to, else Germany (DE),
-  at the revision with the most 80 MHz channels on 5 GHz. When the
-  system's country changes later, brcmfmac switches the firmware to the
-  new country's table at revision 0, as it does without this package.
+  at revision 0 in the 153 countries whose table the setup rewrites,
+  elsewhere at the revision with the most 80 MHz channels on 5 GHz.
+  When the system's country changes later, brcmfmac switches the
+  firmware to the new country's table at revision 0, as it does
+  without this package.
 - Each time brcmfmac creates the Wi-Fi interface (at boot, after a
   reload), a udev rule
   (`/usr/lib/udev/rules.d/90-mbp143-wifi.rules`) runs
@@ -79,9 +81,10 @@ address it gives the Wi-Fi interface.
 |---|---|---|
 | `firmware/brcmfmac43602-pcie.bin` | linux-firmware's firmware for the BCM43602, version 7.35.177.61 (2015), 635449 bytes, unmodified | The base the setup patches. Carried in the package so the patch always meets the file it was written for. |
 | `firmware/femPatch.txt` | 5 changes, 399 bytes | Apple's front-end table for this board (384 bytes) and the branch that loads it; the chip control and PHY register setup macOS does for this board (Bluetooth shares an antenna with Wi-Fi). Every change lists the bytes it expects. |
+| `firmware/clmPatch.txt` | changes inside the firmware's country tables | Revision 0 of 153 countries' tables and revision 1 of the Czech Republic's, Denmark's, Finland's, Georgia's and Norway's rewritten with the channels and power their regulation allows; every other country and revision as before. The rates each limit applies to stood in five lists with many entries in common; one list replaces them, which makes the room; 213 bytes are left. Applied after `femPatch.txt`; every change lists the bytes it expects (`countries.md`). |
 | `board/template.txt` | the board file, 165 variables | 131 lines `name=@srom`, filled from the chip; 12 `@txcal`, computed from the factory's power readings on the chip; 6 `@txpower`, from `setup.conf`; 2 `@country`, from `setup.conf`, the system and `countries.txt`; 1 `@mac`, the machine's MAC address; 13 written as they stand, each group with the reason in the file's header. Only variables the firmware reads. |
 | `board/sromTable.json` | 895 rows of Broadcom's SROM variable tables | Where in the chip's SROM each variable and the factory's power readings are stored, and how they are written. |
-| `board/countries.txt` | the firmware's 234 countries, one revision each | The revision of each country's table the board file names: no 2.4 GHz channel that revision 0 lacks, then the most 80 MHz channels on 5 GHz (207 countries have some), read from the firmware on a MacBookPro14,3. |
+| `board/countries.txt` | the firmware's 238 countries, one revision each | The revision of each country's table the board file names: 0 for the 153 countries `clmPatch.txt` rewrites; for the others no 2.4 GHz channel that revision 0 lacks, then the most 80 MHz channels on 5 GHz (225 countries have some), read from the firmware on a MacBookPro14,3. |
 | `board/fixed.txt` | the MacBookPro13,3's board file, set to Germany (DE) revision 2 | The fallback. |
 | `setup/mbp143-wifi-setup` | Python, standard library only | Reads the SROM, writes the board file and the firmware (`install`), deletes them (`remove`), prints the board file it would write (`show`). |
 | `conf/setup.conf` | settings for the setup | The transmit power and the country. |

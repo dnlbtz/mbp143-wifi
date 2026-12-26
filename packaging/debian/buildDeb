@@ -12,6 +12,7 @@ chmod 755 "$root"
 share=$root/usr/share/$pkg
 install -Dm644 "$src/firmware/brcmfmac43602-pcie.bin" "$share/brcmfmac43602-pcie.bin"
 install -Dm644 "$src/firmware/femPatch.txt" "$share/femPatch.txt"
+install -Dm644 "$src/firmware/clmPatch.txt" "$share/clmPatch.txt"
 install -Dm644 "$src/board/template.txt" "$share/template.txt"
 install -Dm644 "$src/board/sromTable.json" "$share/sromTable.json"
 install -Dm644 "$src/board/countries.txt" "$share/countries.txt"
@@ -32,6 +33,7 @@ install -Dm644 -t "$dkms/apple_wifi_power" "$src/apple_wifi_power/apple_wifi_pow
 doc=$root/usr/share/doc/$pkg
 install -Dm644 "$src/README.md" "$doc/README.md"
 install -Dm644 -t "$doc/docs" "$src"/docs/*.md
+install -Dm644 -t "$doc/docs/countries" "$src"/docs/countries/*.md
 { echo "mbp143-wifi, except the firmware and apple_wifi_power:"; echo; cat "$src/LICENSE"; echo
   echo "apple_wifi_power (the kernel module): GPL-2.0, see /usr/share/common-licenses/GPL-2"; echo
   echo "brcmfmac43602-pcie.bin (Broadcom's firmware, from linux-firmware, unmodified):"; echo

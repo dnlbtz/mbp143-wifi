@@ -15,7 +15,8 @@ install (root; the package runs it after installing):
      with the firmware's revision for it from board/countries.txt;
   4. writes the firmware: linux-firmware's brcmfmac43602-pcie.bin, as shipped
      in this package, with the changes in firmware/femPatch.txt (Apple's
-     front-end table and Bluetooth setup);
+     front-end table and Bluetooth setup) and firmware/clmPatch.txt (the
+     country tables, revision 0 rewritten from each country's regulation);
   5. gives the Wi-Fi interface a MAC address of this machine's own, the same
      on every network: the one saved by an earlier install in
      /var/lib/mbp143-wifi/macaddr; on the upgrade from a version that did
@@ -49,7 +50,9 @@ STATE = '/var/lib/mbp143-wifi'
 MAC_FILE = f'{STATE}/macaddr'
 CONF = os.environ.get('MBP143_WIFI_CONF', '/etc/mbp143-wifi/setup.conf')
 STOCK_SHA = 'bf4cfc23ee952a3d82ef33a0f5f87853201c98f1bed034876a910f354f37862d'
-PATCHED_SHA = 'b34c409d5cec3c9c3b233db044dc852f796ea7b9371199568a5db17695ecd40b'
+# The firmware after each change list, in the order the setup applies them.
+PATCHES = (('femPatch.txt', 'b34c409d5cec3c9c3b233db044dc852f796ea7b9371199568a5db17695ecd40b'),
+           ('clmPatch.txt', '95a9409432d78571d51a4f117607948031d698c6e447d02b96466380fe0349bc'))
 MODULES = ('brcmfmac_wcc', 'brcmfmac')
 
 
@@ -265,6 +268,10 @@ CHAINS_GAIN = 10 * math.log10(3) - 4.5      # dB: a frame goes out on all three
 # the gain (on 5 GHz at 80 MHz; 1 dB less at 20 MHz); macOS's power, dBm EIRP.
 BANDS = {'ag': (5.5, 17.5, 18.8), 'aa': (7.25, 20.5, 19.5)}
 LEGAL = 20.0                        # dBm EIRP
+FW_MARGIN = 6                       # quarter dB: the firmware aims 1.5 dB below
+                                    # its table less the antenna gain, on both
+                                    # bands, Broadcom's table and a rewritten
+                                    # one alike (txpwrmax on a MacBookPro14,3)
 CHANNELS_2G = ['7']
 CHANNELS_5G = [['36'], ['52', '64'], ['100', '120'], ['120', '140'], ['149', '157', '165']]
                                     # up to 5250, 5500, 5600, 5745 MHz, and above
@@ -373,13 +380,29 @@ def tx_power(macos):
     return {'legal': LEGAL, 'macos': macos}.get(value, value)
 
 
-def antenna_gain(name):
+def gain_quarters(value):
+    """An antenna gain as the board file and the SROM write it, in quarter dB:
+    bits 0 to 5 whole dB (signed), 6 and 7 quarters."""
+    whole = value & 0x3f
+    return (whole - 64 if whole & 0x20 else whole) * 4 + (value >> 6 & 3)
+
+
+def antenna_gain(name, chip, rewritten):
     """agbg0 to agbg2 or aga0 to aga2 for the configured limit, to the nearest
-    quarter dB. The firmware subtracts this gain from its table's limit. Bits 0
-    to 5 whole dB, 6 and 7 quarters."""
+    quarter dB. The firmware subtracts this gain from its table's EIRP limits.
+
+    In a country whose table clmPatch.txt rewrote, the table holds the
+    regulation's limits: legal is the chip's own antenna gain less the 1.5 dB
+    the firmware takes off by itself, so its targets meet the limits, and a
+    lower power adds the difference to 20 dBm. Elsewhere the gain is set so
+    that Germany's revision of Broadcom's table gives the configured power."""
     antenna, table, macos = BANDS['ag' if name.startswith('agbg') else 'aa']
-    quarters = round((table - (tx_power(macos) - CHAINS_GAIN - antenna)) * 4)
-    return quarters >> 2 | (quarters & 3) << 6
+    if rewritten:
+        quarters = (gain_quarters(int(chip[name], 0)) - FW_MARGIN
+                    + round((LEGAL - tx_power(macos)) * 4))
+    else:
+        quarters = round((table - (tx_power(macos) - CHAINS_GAIN - antenna)) * 4)
+    return quarters >> 2 & 0x3f | (quarters & 3) << 6
 
 
 # --- the country ------------------------------------------------------------------
@@ -388,7 +411,11 @@ def antenna_gain(name):
 # brcmfmac moves the firmware to the country the kernel learns later (from the
 # access point, or the user), but at revision 0, and only when the letters
 # differ: so the board file's country keeps its revision. board/countries.txt
-# holds, per country, the revision with the most 80 MHz channels on 5 GHz.
+# holds the revision per country: 0 where firmware/clmPatch.txt rewrites it
+# from the country's regulation, else the one with the most 80 MHz channels
+# on 5 GHz. country= in setup.conf can also name a revision clmPatch.txt
+# rewrites beside 0 (DK/1, FI/1, GE/1, NO/1: fixed broadband on 149 to 165;
+# CZ/1: Wi-Fi at 1 W there).
 
 DEFAULT_COUNTRY = ('DE', 'Germany')
 
@@ -437,6 +464,10 @@ def country(system=None):
     table = revisions()
     named = (conf('country') or '').upper()
     cc = None
+    if '/' in named and named in rewritten():
+        cc, rev = named.split('/')
+        say(f'country {cc} ({CONF}), the firmware\'s table revision {rev}')
+        return cc, int(rev)
     if named:
         if named in table:
             cc, where = named, CONF
@@ -503,7 +534,17 @@ def machine_mac(chip, connected):
 
 # --- what gets written ------------------------------------------------------------
 
+def rewritten():
+    """The countries whose revision 0 clmPatch.txt rewrites, and the other
+    revisions it rewrites as CC/REV, from its header."""
+    for line in open(f'{SHARE}/clmPatch.txt'):
+        if line.startswith('# Countries:'):
+            return set(line.split(':', 1)[1].strip(' .\n').split())
+    return set()
+
+
 def board_file(chip, where, mac):
+    ours = (where[0] if where[1] == 0 else '%s/%d' % where) in rewritten()
     out = ['# Written by mbp143-wifi-setup from its template and this machine\'s Wi-Fi chip.',
            f'# macaddr: this machine\'s Wi-Fi address, kept in {MAC_FILE}.']
     for line in open(f'{SHARE}/template.txt'):
@@ -518,7 +559,9 @@ def board_file(chip, where, mac):
             line = f'{name}={pa_params(chip, name)}'
         elif line.endswith('=@txpower'):
             name = line[:-len('=@txpower')]
-            line = f'{name}={antenna_gain(name)}'
+            if name not in chip:
+                raise Skip(f'the chip has no value for {name}')
+            line = f'{name}={antenna_gain(name, chip, ours)}'
         elif line == 'macaddr=@mac':
             line = f'macaddr={mac}'
         elif line == 'ccode=@country':
@@ -535,16 +578,17 @@ def firmware():
     fw = bytearray(open(f'{SHARE}/{FW_NAME}', 'rb').read())
     if hashlib.sha256(fw).hexdigest() != STOCK_SHA:
         raise Skip('the shipped firmware is not the expected file')
-    for line in open(f'{SHARE}/femPatch.txt'):
-        if not line.strip() or line.startswith('#'):
-            continue
-        off, old, new = line.split()
-        off, old, new = int(off, 0), bytes.fromhex(old), bytes.fromhex(new)
-        if fw[off:off + len(old)] != old:
-            raise Skip(f'unexpected bytes at {off:#x}')
-        fw[off:off + len(new)] = new
-    if hashlib.sha256(fw).hexdigest() != PATCHED_SHA:
-        raise Skip('the patched firmware is not the expected file')
+    for name, sha in PATCHES:
+        for line in open(f'{SHARE}/{name}'):
+            if not line.strip() or line.startswith('#'):
+                continue
+            off, old, new = line.split()
+            off, old, new = int(off, 0), bytes.fromhex(old), bytes.fromhex(new)
+            if fw[off:off + len(old)] != old:
+                raise Skip(f'{name}: unexpected bytes at {off:#x}')
+            fw[off:off + len(new)] = new
+        if hashlib.sha256(fw).hexdigest() != sha:
+            raise Skip(f'the firmware after {name} is not the expected file')
     return bytes(fw)
 
 
